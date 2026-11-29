@@ -1,9 +1,13 @@
 // Página do aluno (/a/<código>): trilha, renovação por Pix e arte para compartilhar.
 import { api, el, icone, meses, reais, copiar, montar } from './comum.js';
+import { DIAS, ORDEM_DIAS, rotuloHora, chaveHorario, resumoHorarios } from './agenda.js';
 
 const token = location.pathname.split('/').filter(Boolean)[1] || '';
 let d = null; // dados vindos do servidor
-let tela = new URLSearchParams(location.search).get('novo') ? 'desbloqueio' : 'trilha';
+const busca = new URLSearchParams(location.search);
+let tela = busca.get('novo') ? 'desbloqueio' : busca.has('horarios') ? 'horarios' : 'trilha';
+const escolhidos = new Set(); // horários marcados na tela "Meus horários" ("dia-hora")
+let salvando = false;
 let fraseIdx = 0;
 let aviso = '';
 let fotoImg = null;
@@ -92,6 +96,83 @@ function acaoDaTrilha() {
   return el('button', { class: 'botao', onclick: () => ir('pix') }, rotulo);
 }
 
+// Horários fixos: quem ainda não tem informa em quais treina, entre os livres. Depois disso, a troca é com o personal.
+function cartaoHorarios() {
+  if (d.horarios?.length) {
+    return el('p', { class: 'pequeno suave linha', style: 'gap: 6px' }, icone('relogio', { tamanho: 16 }), 'Seus horários: ' + resumoHorarios(d.horarios));
+  }
+  if (!d.agenda?.livres.length) return null;
+  return el('div', { class: 'cartao', style: 'gap: 10px' },
+    el('h3', {}, 'Em quais horários você treina?'),
+    el('p', { class: 'pequeno suave' }, `Marque seus horários fixos para ${P()} organizar a agenda. Leva 10 segundos.`),
+    el('button', { class: 'botao menor', onclick: () => ir('horarios') }, icone('relogio', { tamanho: 18 }), 'Informar meus horários')
+  );
+}
+
+function telaHorarios() {
+  const livres = d.agenda?.livres || [];
+  const dias = ORDEM_DIAS.filter((dia) => livres.some((h) => h.dia === dia));
+  const escolha = [...escolhidos].map((k) => { const [dia, hora] = k.split('-'); return { dia: Number(dia), hora }; });
+  const tocar = (k) => {
+    aviso = '';
+    if (escolhidos.has(k)) escolhidos.delete(k);
+    else if (escolhidos.size >= 7) aviso = 'Escolha no máximo 7 horários.';
+    else escolhidos.add(k);
+    redesenhar();
+  };
+  const salvar = async () => {
+    if (!escolhidos.size) { aviso = 'Toque em pelo menos um horário.'; return redesenhar(); }
+    salvando = true;
+    aviso = '';
+    redesenhar();
+    try {
+      await api(`aluno/${token}/horarios`, 'POST', { horarios: escolha });
+      await carregar();
+      salvando = false;
+      ir('trilha');
+    } catch (e) {
+      salvando = false;
+      aviso = e.message;
+      // Alguém pegou um horário antes: atualiza a lista e tira o que não está mais livre.
+      try {
+        await carregar();
+        const ainda = new Set((d.agenda?.livres || []).map(chaveHorario));
+        for (const k of [...escolhidos]) if (!ainda.has(k)) escolhidos.delete(k);
+      } catch { /* mantém a lista */ }
+      if (d.horarios?.length) return ir('trilha');
+      redesenhar();
+    }
+  };
+  return [
+    el('div', { class: 'coluna', style: 'gap: 8px' },
+      el('h1', { style: 'font-size: 26px' }, 'Seus horários de treino'),
+      el('p', { class: 'suave' }, `Marque os horários em que você treina com ${P()} toda semana.`),
+      el('p', { class: 'pequeno suave' }, 'Aparecem só os horários que ainda estão vagos na agenda. Se o seu não aparece, fale com ' + P() + '.')
+    ),
+    !livres.length && el('p', { class: 'aviso' }, `A agenda está cheia no momento. Combine seu horário com ${P()}.`),
+    dias.map((dia) => el('div', { class: 'pergunta', role: 'group', 'aria-label': DIAS[dia] },
+      el('p', { class: 'pergunta-titulo' }, DIAS[dia]),
+      el('div', { class: 'horas' }, livres.filter((h) => h.dia === dia).map((h) => {
+        const k = chaveHorario(h);
+        return el('button', { type: 'button', class: 'hora', 'aria-pressed': String(escolhidos.has(k)), 'aria-label': `${DIAS[dia]} ${rotuloHora(h.hora)}`, onclick: () => tocar(k) },
+          el('span', {}, rotuloHora(h.hora)));
+      }))
+    )),
+    escolha.length > 0 && el('p', { class: 'aviso' }, 'Você marcou: ' + resumoHorarios(escolha)),
+    aviso && el('p', { class: 'erro', role: 'alert' }, aviso),
+    el('div', { class: 'coluna fim' },
+      livres.length > 0 && el('button', { class: 'botao', disabled: salvando, onclick: salvar }, salvando ? 'Salvando…' : 'Salvar meus horários'),
+      el('button', { class: 'link', onclick: () => ir('trilha') }, 'Agora não')
+    ),
+  ];
+}
+
+function redesenhar() {
+  const rolagem = window.scrollY;
+  montar(telaHorarios());
+  window.scrollTo(0, rolagem);
+}
+
 function telaTrilha() {
   return [
     el('div', {},
@@ -100,6 +181,7 @@ function telaTrilha() {
     ),
     d.sequencia >= 2 && el('div', { class: 'sequencia' }, icone('raio', { tamanho: 14, cor: '#0F2A27', traco: 2.5 }), `Sequência: ${d.sequencia} meses seguidos`),
     d.status === 'pausado' && el('p', { class: 'pequeno suave' }, 'Sua jornada está guardada. É só voltar quando quiser.'),
+    cartaoHorarios(),
     el('div', { class: 'trilha cresce' }, d.fases.map(fase)),
     el('div', { class: 'coluna fim' },
       acaoDaTrilha(),
@@ -318,8 +400,9 @@ function telaArte() {
 
 function ir(nova) {
   if (nova !== 'pix') aviso = '';
+  if (nova === 'horarios' && !d.agenda) nova = 'trilha'; // já informou, ou o personal não usa a agenda
   tela = nova;
-  const telas = { desbloqueio: telaDesbloqueio, trilha: telaTrilha, pix: telaPix, arte: telaArte };
+  const telas = { desbloqueio: telaDesbloqueio, trilha: telaTrilha, pix: telaPix, arte: telaArte, horarios: telaHorarios };
   montar(telas[tela]());
   window.scrollTo(0, 0);
 }

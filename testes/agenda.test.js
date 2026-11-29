@@ -145,3 +145,57 @@ test('fluxo: personal monta a agenda, aluno escolhe no convite e o personal troc
   assert.equal((await chamar('convite/rafa')).corpo.agenda, null);
   esquecerBanco();
 });
+
+test('aluno que já treina informa os horários pelo link pessoal, uma vez', async () => {
+  esquecerBanco();
+  const env = { DB: bancoFalso() };
+  let cookie = '';
+  const chamar = async (caminho, metodo = 'GET', dados) => {
+    const url = 'https://renova.exemplo/api/' + caminho;
+    const r = await atenderApi(new Request(url, { method: metodo, headers: { 'content-type': 'application/json', cookie }, body: dados ? JSON.stringify(dados) : undefined }), env, caminho.split('/'));
+    const c = r.headers.get('set-cookie');
+    if (c) cookie = c.split(';')[0];
+    return { status: r.status, corpo: await r.json() };
+  };
+  await chamar('conta/criar', 'POST', { nome: 'Rafa Lima', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'rafa' });
+  const ana = (await chamar('alunos', 'POST', { nome: 'Ana Souza', whatsapp: '62911112222', modo: 'mensal', valor: 25000, diaVenc: 5 })).corpo.id;
+  const bia = (await chamar('alunos', 'POST', { nome: 'Bia Melo', whatsapp: '62933334444', modo: 'mensal', valor: 25000, diaVenc: 5 })).corpo.id;
+  const alunos = (await chamar('painel')).corpo.alunos;
+  const tokenAna = alunos.find((a) => a.id === ana).token;
+  const tokenBia = alunos.find((a) => a.id === bia).token;
+
+  // Sem agenda, o link pessoal não pede horário
+  let r = await chamar('aluno/' + tokenAna);
+  assert.equal(r.corpo.agenda, null);
+  assert.equal((await chamar(`aluno/${tokenAna}/horarios`, 'POST', { horarios: [{ dia: 1, hora: '06:00' }] })).status, 400);
+
+  await chamar('conta/agenda', 'PUT', GRADE);
+  r = await chamar('aluno/' + tokenAna);
+  assert.equal(r.corpo.agenda.livres.length, 7);
+  assert.deepEqual(r.corpo.horarios, []);
+  assert.equal((await chamar(`aluno/${tokenAna}/horarios`, 'POST', { horarios: [{ dia: 1, hora: '06:00' }, { dia: 3, hora: '06:00' }] })).status, 200);
+  r = await chamar('aluno/' + tokenAna);
+  assert.deepEqual(r.corpo.horarios, [{ dia: 1, hora: '06:00' }, { dia: 3, hora: '06:00' }]);
+  assert.equal(r.corpo.agenda, null, 'depois de informar, a troca é com o personal');
+  r = await chamar(`aluno/${tokenAna}/horarios`, 'POST', { horarios: [{ dia: 1, hora: '07:00' }] });
+  assert.equal(r.status, 409);
+  assert.match(r.corpo.erro, /fale com ele/);
+
+  // A Bia não vê o horário da Ana nem consegue pegá-lo
+  r = await chamar('aluno/' + tokenBia);
+  assert.equal(r.corpo.agenda.livres.length, 5);
+  r = await chamar(`aluno/${tokenBia}/horarios`, 'POST', { horarios: [{ dia: 1, hora: '06:00' }] });
+  assert.equal(r.status, 409);
+  assert.ok(!r.corpo.erro.includes('Ana'));
+
+  // O painel já mostra o horário da Ana, sem o personal digitar nada
+  r = await chamar('painel');
+  assert.equal(r.corpo.agenda.horarios.find((h) => h.dia === 1 && h.hora === '06:00').ocupantes[0].nome, 'Ana Souza');
+  assert.deepEqual(r.corpo.agenda.semHorario.map((a) => a.nome), ['Bia Melo']);
+
+  // Com o pedido pelo link desligado, o aluno não marca
+  await chamar('conta/agenda', 'PUT', { ...GRADE, convite: false });
+  assert.equal((await chamar('aluno/' + tokenBia)).corpo.agenda, null);
+  assert.equal((await chamar(`aluno/${tokenBia}/horarios`, 'POST', { horarios: [{ dia: 1, hora: '07:00' }] })).status, 400);
+  esquecerBanco();
+});

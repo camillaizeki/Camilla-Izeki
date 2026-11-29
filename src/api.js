@@ -1175,6 +1175,20 @@ async function rotear(request, env, partes) {
     const daVez = pagamentos.find((m) => m.mes === calc.alvo);
     const valor = ehPacote ? aluno.valor : daVez?.valor_previsto ?? aluno.valor;
 
+    // Agenda: o aluno que ainda não tem horário informa em quais treina (vê só os livres).
+    const configAgenda = lerAgenda(p.agenda);
+    const agendaAberta = !!configAgenda && configAgenda.convite !== false && aluno.status !== 'inativo';
+    const meusHorarios = (await db.prepare('SELECT dia, hora FROM horarios WHERE aluno_id = ?').bind(aluno.id).all()).results || [];
+
+    if (c === 'horarios' && metodo === 'POST') {
+      if (!agendaAberta) throw new Falha(`Combine seu horário direto com ${p.nome.trim()}.`);
+      if (meusHorarios.length) throw new Falha(`Seus horários já estão com ${p.nome.trim()}. Para trocar, fale com ele.`, 409);
+      const d = await corpo(request);
+      if (!Array.isArray(d.horarios) || !d.horarios.length) throw new Falha('Toque em pelo menos um horário.');
+      await db.batch(await comandosHorarios(db, p, aluno, d.horarios, { mostrarNomes: false, max: 7 }));
+      return json({ ok: true });
+    }
+
     if (!c && metodo === 'GET') {
       const nomeP = p.nome.trim();
       const frases = (await db.prepare('SELECT texto FROM frases WHERE personal_id = ? AND ativa = 1').bind(p.id).all()).results || [];
@@ -1202,6 +1216,10 @@ async function rotear(request, env, partes) {
             })
           : null,
         frases: frases.map((f) => f.texto.replaceAll('{personal}', nomeP)),
+        horarios: meusHorarios.map((h) => ({ dia: h.dia, hora: h.hora })),
+        agenda: agendaAberta && !meusHorarios.length
+          ? { duracao: configAgenda.duracao, livres: livresDaAgenda(configAgenda, await ocupantes(db, p.id, aluno.id)) }
+          : null,
       });
     }
 

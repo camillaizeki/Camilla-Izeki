@@ -179,14 +179,18 @@ function desenharHorarios() {
     desenharHorarios();
   };
   const escolha = [...escolhidos].map(deChave);
+  const jaTreina = !!basicos?.desde; // aluno fixo: informa os horários em que já treina
   montar(
     el('div', { class: 'coluna', style: 'gap: 8px' },
       el('p', { class: 'pequeno suave' }, `Etapa ${etapa + 1} de ${total}`),
       el('div', { class: 'progresso', role: 'progressbar', 'aria-valuemin': '1', 'aria-valuemax': String(total), 'aria-valuenow': String(etapa + 1) },
         el('div', { style: `width: ${Math.round(((etapa + 1) / total) * 100)}%` })),
-      el('h1', { style: 'font-size: 28px' }, 'Seus horários'),
-      el('p', { class: 'suave' }, `Escolha os horários em que você quer treinar com ${P()} toda semana. Aparecem só os que estão livres.`),
-      agenda.duracao && el('p', { class: 'pequeno suave' }, `Cada aula tem ${agenda.duracao} min. Seu horário fica reservado até ${P()} confirmar.`)
+      el('h1', { style: 'font-size: 28px' }, jaTreina ? 'Seus horários de treino' : 'Seus horários'),
+      el('p', { class: 'suave' }, jaTreina
+        ? `Marque os horários em que você já treina com ${P()} toda semana.`
+        : `Escolha os horários em que você quer treinar com ${P()} toda semana. Aparecem só os que estão livres.`),
+      jaTreina && el('p', { class: 'pequeno suave' }, `Aparecem só os horários vagos na agenda. Se o seu não aparece, toque em "Prefiro combinar o horário".`),
+      !jaTreina && agenda.duracao && el('p', { class: 'pequeno suave' }, `Cada aula tem ${agenda.duracao} min. Seu horário fica reservado até ${P()} confirmar.`)
     ),
     el('div', { class: 'coluna', style: 'gap: 12px' },
       !livres.length && el('p', { class: 'aviso' }, `Os horários livres acabaram de ser preenchidos. Continue o cadastro e combine o horário com ${P()}.`),

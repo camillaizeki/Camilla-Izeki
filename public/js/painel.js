@@ -641,9 +641,15 @@ function abaAlunos() {
 
 // ---------- Fila de lembretes ----------
 
-function abrirFila(lista) {
-  folha = { tipo: 'fila', lista, i: 0, texto: textoLembrete(lista[0]), ocupado: false, aviso: '' };
+// "pedirHorario": em vez do lembrete de pagamento, pede para o aluno informar os horários em que treina.
+function abrirFila(lista, pedirHorario = false) {
+  const texto = pedirHorario ? textoPedirHorario : textoLembrete;
+  folha = { tipo: 'fila', lista, i: 0, texto: texto(lista[0]), gerar: texto, pedirHorario, ocupado: false, aviso: '' };
   desenhar();
+}
+
+function textoPedirHorario(a) {
+  return `Oi, ${primeiro(a.nome)}! Estou organizando minha agenda no Renova AI. Me diz em quais horários você treina comigo? É só tocar no link e marcar: ${linkAluno(a)}?horarios`;
 }
 
 function folhaFila() {
@@ -652,7 +658,9 @@ function folhaFila() {
   if (!a) {
     return [
       el('h2', {}, 'Tudo enviado'),
-      el('p', { class: 'suave' }, 'Cada aluno recebeu a mensagem com o link pessoal.'),
+      el('p', { class: 'suave' }, f.pedirHorario
+        ? 'Conforme os alunos marcarem os horários, a agenda se completa sozinha.'
+        : 'Cada aluno recebeu a mensagem com o link pessoal.'),
       el('button', { class: 'botao', onclick: fecharFolha }, 'Fechar'),
     ];
   }
@@ -660,7 +668,7 @@ function folhaFila() {
   const proximo = () => {
     f.i++;
     f.aviso = '';
-    if (f.lista[f.i]) f.texto = textoLembrete(f.lista[f.i]);
+    if (f.lista[f.i]) f.texto = f.gerar(f.lista[f.i]);
     desenhar();
   };
   return [
@@ -669,7 +677,7 @@ function folhaFila() {
       el('h2', {}, 'Para ' + a.nome)
     ),
     el('div', { class: 'campo' }, el('label', { for: 'msg' }, 'Você pode editar antes de enviar'), area),
-    el('button', {
+    !f.pedirHorario && el('button', {
       class: 'botao claro menor',
       disabled: f.ocupado,
       onclick: async () => {
@@ -692,8 +700,10 @@ function folhaFila() {
       onclick: (ev) => {
         // Usa o texto que estiver na caixa neste momento.
         ev.currentTarget.href = `https://wa.me/${a.whatsapp}?text=${encodeURIComponent(area.value)}`;
-        api(`alunos/${a.id}/lembrado`, 'POST', {}).catch(() => {});
-        a.lembradoHoje = true;
+        if (!f.pedirHorario) {
+          api(`alunos/${a.id}/lembrado`, 'POST', {}).catch(() => {});
+          a.lembradoHoje = true;
+        }
         setTimeout(proximo, 400);
       },
     }, 'Enviar pelo WhatsApp'),
@@ -1432,7 +1442,16 @@ function abaAgenda() {
     ),
     ag.semHorario.length > 0 && el('div', { class: 'cartao' },
       el('h3', {}, `Alunos sem horário (${ag.semHorario.length})`),
-      el('p', { class: 'pequeno suave' }, 'Defina uma vez o horário de quem já treina com você. A partir daí, as vagas livres ficam certas.'),
+      dados.personal.agenda.convite !== false
+        ? [
+            el('p', { class: 'pequeno suave' }, 'Peça para eles marcarem os horários pelo link pessoal. Cada um vê só os horários vagos e a agenda se completa sozinha.'),
+            el('button', {
+              class: 'botao menor',
+              onclick: () => abrirFila(ag.semHorario.map((s) => dados.alunos.find((x) => x.id === s.id)).filter(Boolean), true),
+            }, `Pedir pelo WhatsApp (${ag.semHorario.length})`),
+            el('p', { class: 'pequeno suave' }, 'Ou toque no nome para marcar você mesmo:'),
+          ]
+        : el('p', { class: 'pequeno suave' }, 'Toque no nome para marcar o horário de quem já treina com você.'),
       el('div', { class: 'filtros' },
         ag.semHorario.map((s) => {
           const a = dados.alunos.find((x) => x.id === s.id);
@@ -1448,8 +1467,8 @@ function abaAgenda() {
     visto && detalheDoHorario(visto),
     el('button', { class: 'botao claro', onclick: abrirConfigAgenda }, 'Ajustar dias e horários de atendimento'),
     el('p', { class: 'pequeno suave centro' }, dados.personal.agenda.convite !== false
-      ? 'O link de convite mostra os horários livres para o aluno novo escolher.'
-      : 'O link de convite não está mostrando os horários. Ligue em "Ajustar dias e horários".'),
+      ? 'Os alunos informam os horários pelo link: o novo no cadastro, quem já treina pelo link pessoal.'
+      : 'Os links não estão pedindo horário aos alunos. Ligue em "Ajustar dias e horários".'),
   ];
 }
 
@@ -1543,14 +1562,14 @@ function folhaConfigAgenda() {
       onclick: () => { [2, 3, 4, 5].forEach((d) => { r.dias[d] = copiaDe(r.dias[1]); }); desenhar(); },
     }, 'Repetir os horários de segunda de terça a sexta'),
     el('div', { class: 'pergunta', role: 'group' },
-      el('p', { class: 'pergunta-titulo' }, 'No link de convite, o aluno novo escolhe o horário?'),
+      el('p', { class: 'pergunta-titulo' }, 'Os alunos informam o horário pelo link?'),
       el('div', { class: 'opcoes' },
-        [[true, 'Sim, mostrar os livres'], [false, 'Não mostrar']].map(([valor, rotulo]) => el('button', {
+        [[true, 'Sim, pelo link'], [false, 'Não, eu marco']].map(([valor, rotulo]) => el('button', {
           type: 'button', class: 'opcao', 'aria-pressed': String((r.convite !== false) === valor),
           onclick: () => { r.convite = valor; desenhar(); },
         }, rotulo))
       ),
-      el('p', { class: 'pequeno suave' }, 'Ele vê só os horários vagos, nunca quem está nos outros.')
+      el('p', { class: 'pequeno suave' }, 'O aluno novo escolhe no cadastro e quem já treina marca o seu pelo link pessoal. Eles veem só os horários vagos, nunca quem está nos outros.')
     ),
     contagem,
     el('button', {
