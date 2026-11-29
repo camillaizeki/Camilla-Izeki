@@ -267,6 +267,7 @@ function irParaAlunos(novoFiltro) {
 // Atalho da tela Início para a agenda: quantos horários estão vagos agora.
 function cartaoVagos() {
   const ag = dados.agenda;
+  if (!ag && dados.personal.usaAgenda === false) return null; // "Não uso agenda"
   if (!ag) {
     return el('button', { class: 'numero', onclick: () => trocarAba('agenda') },
       el('span', { class: 'pequeno suave' }, 'Horários vagos'),
@@ -1433,6 +1434,21 @@ function listaDeVagos() {
 
 function abaAgenda() {
   const ag = dados.agenda;
+  if (!ag && dados.personal.usaAgenda === false) {
+    return [
+      el('div', { class: 'coluna', style: 'gap: 8px' },
+        el('h2', {}, 'Agenda desligada'),
+        el('p', { class: 'suave' }, 'Você escolheu não usar a agenda. O link de cadastro não pede horário aos alunos.')
+      ),
+      el('div', { class: 'cartao', style: 'gap: 10px' },
+        el('p', {}, 'Com a agenda ligada, você vê a qualquer momento seus horários vagos, envia os vagos para quem quer contratar e o aluno informa o horário dele no cadastro.')
+      ),
+      dados.personal.agenda
+        ? el('button', { class: 'botao', onclick: () => usarAgenda(true) }, 'Voltar a usar a agenda')
+        : el('button', { class: 'botao', onclick: abrirConfigAgenda }, 'Montar minha agenda'),
+      dados.personal.agenda && el('button', { class: 'botao claro', onclick: abrirConfigAgenda }, 'Ajustar horários e ligar a agenda'),
+    ];
+  }
   if (!ag) {
     return [
       el('div', { class: 'coluna', style: 'gap: 8px' },
@@ -1590,7 +1606,8 @@ function folhaConfigAgenda() {
     DURACOES.map((m) => el('option', { value: String(m), selected: r.duracao === m }, `${m} min`)));
 
   return [
-    el('h2', {}, folha.nova ? 'Montar minha agenda' : 'Dias e horários de atendimento'),
+    folha.primeira && el('p', { class: 'aviso' }, 'Antes de começar: configure seus horários de atendimento. Com eles, você vê a qualquer momento seus horários vagos, e o aluno informa o horário dele no link de cadastro.'),
+    el('h2', {}, folha.nova ? 'Seus horários de atendimento' : 'Dias e horários de atendimento'),
     el('p', { class: 'suave' }, 'Informe o início e o fim do seu atendimento em cada dia. Os horários saem divididos pelo tempo de cada aula, e nenhum horário antes ou depois disso pode ser usado, nem por você nem pelo aluno no cadastro.'),
     erro && el('p', { class: 'erro', role: 'alert' }, erro),
     el('div', { class: 'dupla' },
@@ -1616,9 +1633,34 @@ function folhaConfigAgenda() {
       class: 'botao',
       hidden: !!folha.afetados?.length,
       onclick: () => salvarAgenda(false),
-    }, folha.nova ? 'Criar minha agenda' : 'Salvar'),
-    el('button', { class: 'link', onclick: fecharFolha }, 'Cancelar'),
+    }, folha.nova ? 'Salvar meus horários' : 'Salvar'),
+    folha.primeira
+      ? [
+          el('button', { class: 'link', onclick: () => usarAgenda(false) }, 'Não uso agenda'),
+          el('p', { class: 'pequeno suave centro' }, 'Só quer controlar mensalidades? Escolha "Não uso agenda": o link de cadastro não pede horário. Dá para ligar a agenda depois, na aba Agenda.'),
+        ]
+      : el('button', { class: 'link', onclick: fecharFolha }, 'Cancelar'),
+    !folha.primeira && dados.personal.usaAgenda && el('button', {
+      class: 'link pequeno', style: 'color: var(--suave)',
+      onclick: () => {
+        if (confirm('Parar de usar a agenda? O link de cadastro deixa de pedir horário e a aba Agenda fica desligada. Seus horários de atendimento ficam guardados para quando quiser voltar.')) usarAgenda(false);
+      },
+    }, 'Não usar mais a agenda'),
   ];
+}
+
+// Liga ou desliga a agenda ("Não uso agenda"). A grade fica guardada.
+async function usarAgenda(usa) {
+  erro = '';
+  try {
+    await api('conta/agenda/uso', 'PUT', { usa });
+    folha = null;
+    if (!usa) aba = 'inicio';
+    await carregar();
+  } catch (e) {
+    erro = e.message;
+  }
+  desenhar();
 }
 
 // Se a nova grade deixa algum aluno fora do atendimento, o servidor devolve quem é; o personal confirma
@@ -1628,8 +1670,8 @@ async function salvarAgenda(tirarForaDaGrade) {
   erro = '';
   try {
     await api('conta/agenda', 'PUT', { ...r, tirarForaDaGrade });
+    aba = folha.primeira ? 'inicio' : 'agenda';
     folha = null;
-    aba = 'agenda';
     await carregar();
   } catch (e) {
     if (e.dados?.codigo === 'fora_da_grade') {
@@ -2028,6 +2070,18 @@ function desenhar() {
   if (codigoNovo) return montar(telaCodigo());
   if (!dados && travado) return montar(telaTravada());
   if (!dados) return montar(telaConta());
+  // Primeiro acesso: antes do painel, o personal monta a agenda ou escolhe "Não uso agenda".
+  if (dados.personal.usaAgenda == null) {
+    if (folha?.tipo !== 'agenda') folha = { tipo: 'agenda', rascunho: JSON.parse(JSON.stringify(dados.personal.agenda || PADRAO_AGENDA())), nova: true, primeira: true };
+    montar(
+      el('header', { class: 'cabeca' },
+        el('img', { class: 'cabeca-icone', src: '/icones/icone-192.png', alt: '' }),
+        el('div', {}, el('p', { class: 'logo-texto' }, 'Renova', el('span', {}, '.AI')), el('h1', {}, 'Painel de ' + P()))
+      ),
+      el('div', { class: 'coluna' }, folhaConfigAgenda())
+    );
+    return;
+  }
   const novos = dados.alunos.filter((a) => a.status === 'novo').length;
   const abas = [['inicio', 'Início'], ['alunos', 'Alunos'], ['agenda', 'Agenda'], ['novos', novos ? `Novos (${novos})` : 'Novos'], ['arte', 'Conquista'], ['conta', 'Conta']];
   const conteudo = { inicio: abaInicio, alunos: abaAlunos, agenda: abaAgenda, novos: abaNovos, arte: abaArte, conta: abaConta }[aba];

@@ -381,11 +381,22 @@ function desenhar(anterior) {
 try {
   const dadosConvite = await api('convite/' + slug);
   personal = dadosConvite.personal;
+  // O personal ainda está montando a agenda: o cadastro espera, para ninguém entrar sem horário.
+  if (dadosConvite.configurando) {
+    montar(
+      el('div', { class: 'coluna', style: 'align-items: flex-start' },
+        foto(),
+        el('h1', { style: 'font-size: 30px' }, 'Quase lá'),
+        el('p', { class: 'suave' }, `${P()} está terminando de configurar a agenda. Tente de novo em breve por este mesmo link.`)
+      )
+    );
+    throw null;
+  }
   roteiro = dadosConvite.anamnese || [];
   agenda = dadosConvite.agenda || null;
   montarPassos();
   document.title = 'Convite de ' + personal.nome + ' | Renova.AI';
   desenhar();
 } catch (e) {
-  montar(el('h1', {}, 'Convite não encontrado'), el('p', { class: 'suave' }, e.message));
+  if (e) montar(el('h1', {}, 'Convite não encontrado'), el('p', { class: 'suave' }, e.message));
 }

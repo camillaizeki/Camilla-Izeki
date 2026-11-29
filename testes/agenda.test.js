@@ -77,11 +77,20 @@ test('fluxo: personal monta a agenda, aluno escolhe no convite e o personal troc
   await chamar('conta/criar', 'POST', { nome: 'Rafa Lima', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'rafa' });
   const pessoal = cookie;
 
-  // Sem agenda: o convite não pergunta horário e o painel não tem mapa
+  // Primeiro acesso: o link espera até o personal decidir sobre a agenda
   let r = await chamar('painel');
   assert.equal(r.corpo.agenda, null);
+  assert.equal(r.corpo.personal.usaAgenda, null);
   cookie = '';
-  assert.equal((await chamar('convite/rafa')).corpo.agenda, null);
+  assert.equal((await chamar('convite/rafa')).corpo.configurando, true);
+  assert.equal((await chamar('convite/rafa', 'POST', { nome: 'X', whatsapp: '62900001111', aceite: true, tipo: 'novo', horarios: [] })).status, 423);
+  // "Não uso agenda": o cadastro segue sem horário
+  cookie = pessoal;
+  await chamar('conta/agenda/uso', 'PUT', { usa: false });
+  cookie = '';
+  r = await chamar('convite/rafa');
+  assert.equal(r.corpo.agenda, null);
+  assert.equal(r.corpo.configurando, undefined);
 
   cookie = pessoal;
   assert.equal((await chamar('conta/agenda', 'PUT', { ...GRADE, duracao: 55 })).status, 400);
@@ -161,6 +170,14 @@ test('fluxo: personal monta a agenda, aluno escolhe no convite e o personal troc
   assert.equal(r.corpo.agenda.fora.length, 0);
   assert.equal(r.corpo.agenda.livres, r.corpo.agenda.vagas);
   assert.equal((await chamar(`alunos/${ana}/horarios`, 'PUT', { horarios: [{ dia: 1, hora: '06:00' }] })).status, 400);
+
+  // Desligar a agenda guarda a grade; religar volta com ela
+  await chamar('conta/agenda/uso', 'PUT', { usa: false });
+  r = await chamar('painel');
+  assert.equal(r.corpo.agenda, null);
+  assert.equal(r.corpo.personal.usaAgenda, false);
+  assert.equal((await chamar('conta/agenda/uso', 'PUT', { usa: true })).status, 200);
+  assert.ok((await chamar('painel')).corpo.agenda.horarios.length > 0);
   esquecerBanco();
 });
 

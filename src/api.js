@@ -166,12 +166,16 @@ function personalPublico(p) {
     temFoto: !!p.foto,
     temCodigo: !!p.recuperacao_hash,
     anamneseAtiva: p.anamnese_ativa !== 0,
-    agenda: lerAgenda(p.agenda),
+    agenda: lerAgenda(p.agenda), // grade salva (fica guardada mesmo com "Não uso agenda")
+    usaAgenda: p.usa_agenda == null ? null : p.usa_agenda === 1, // null: ainda não decidiu (primeiro acesso)
     assinatura: assinaturaPublica(p),
   };
 }
 
 // ---------- Agenda ----------
+
+// A grade só vale quando o personal usa a agenda. "Não uso agenda" guarda a grade, mas ela deixa de valer.
+const agendaAtiva = (p) => (p.usa_agenda === 1 ? lerAgenda(p.agenda) : null);
 
 // Horários fixos de todos os alunos do personal, por aluno.
 async function horariosPorAluno(db, personalId) {
@@ -198,7 +202,7 @@ async function ocupantes(db, personalId, ignorarId = 0) {
 
 // Troca os horários de um aluno. "mostrarNomes" é falso no convite: o aluno não vê quem ocupa cada horário.
 async function comandosHorarios(db, personal, aluno, pedidos, { mostrarNomes = true, max, jaTreina = false } = {}) {
-  const config = lerAgenda(personal.agenda);
+  const config = agendaAtiva(personal);
   let lista;
   try {
     lista = validarHorarios(pedidos, max);
@@ -555,8 +559,19 @@ async function rotear(request, env, partes) {
     return json({ anamneseAtiva: d.ativa });
   }
 
+  // Usa ou não usa a agenda. "Não uso" libera o painel e o link de cadastro deixa de pedir horário.
+  // Voltar a usar precisa de uma grade já salva (senão o personal monta a agenda, que já liga o uso).
+  if (a === 'conta' && b === 'agenda' && partes[2] === 'uso' && metodo === 'PUT') {
+    const p = await personalLogado(request, db);
+    const d = await corpo(request);
+    if (typeof d.usa !== 'boolean') throw new Falha('Escolha se você usa a agenda.');
+    if (d.usa && !lerAgenda(p.agenda)) throw new Falha('Monte seus horários de atendimento para usar a agenda.');
+    await db.prepare('UPDATE personais SET usa_agenda = ? WHERE id = ?').bind(d.usa ? 1 : 0, p.id).run();
+    return json({ usaAgenda: d.usa });
+  }
+
   // Horários de atendimento: dias, períodos, duração da aula e alunos por horário.
-  if (a === 'conta' && b === 'agenda' && metodo === 'PUT') {
+  if (a === 'conta' && b === 'agenda' && !partes[2] && metodo === 'PUT') {
     const p = await personalLogado(request, db);
     const d = await corpo(request);
     let agenda;
@@ -575,7 +590,7 @@ async function rotear(request, env, partes) {
       });
     }
     await db.batch([
-      db.prepare('UPDATE personais SET agenda = ? WHERE id = ?').bind(JSON.stringify(agenda), p.id),
+      db.prepare('UPDATE personais SET agenda = ?, usa_agenda = 1 WHERE id = ?').bind(JSON.stringify(agenda), p.id),
       ...afetados.flatMap((a) => a.horarios.map((h) => db.prepare('DELETE FROM horarios WHERE aluno_id = ? AND dia = ? AND hora = ?').bind(a.id, h.dia, h.hora))),
     ]);
     return json({ agenda, removidos: afetados.length });
@@ -656,7 +671,7 @@ async function rotear(request, env, partes) {
         jaTreina: al.ja_treina == null ? null : !!al.ja_treina,
       };
     });
-    const configAgenda = lerAgenda(p.agenda);
+    const configAgenda = agendaAtiva(p);
     if (comandos.length) await db.batch(comandos);
     // Pacotes pagos entram no faturamento pela data do recebimento; os que acabaram ou estão devendo aulas, nos totais em aberto.
     const recebimentos = [...todos, ...pacotesComoRecebimentos(pacs)];
@@ -1120,7 +1135,11 @@ async function rotear(request, env, partes) {
     // Com a agenda montada, o horário é obrigatório no cadastro:
     // o aluno novo escolhe entre os livres; quem já treina marca os horários em que treina (qualquer um da grade).
     // Ninguém vê quem ocupa os horários.
-    const agendaConvite = lerAgenda(p.agenda);
+    const agendaConvite = agendaAtiva(p);
+    // Personal que ainda não decidiu se usa agenda (primeiro acesso): o link espera, para ninguém entrar sem horário.
+    const configurando = p.usa_agenda == null;
+    if (configurando && metodo === 'POST') throw new Falha(`${p.nome.trim()} está terminando de configurar a agenda. Tente de novo em breve.`, 423);
+    if (metodo === 'GET' && configurando) return json({ personal: { nome: p.nome, slug: p.slug, temFoto: !!p.foto }, configurando: true });
     if (metodo === 'GET') {
       return json({
         personal: { nome: p.nome, slug: p.slug, temFoto: !!p.foto },

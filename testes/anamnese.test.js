@@ -122,6 +122,7 @@ test('autocadastro com anamnese aparece no painel e na ficha do aluno', async ()
     return { status: r.status, corpo: await r.json() };
   };
   await chamar('conta/criar', 'POST', { nome: 'Rafa Lima', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'rafa' });
+  await chamar('conta/agenda/uso', 'PUT', { usa: false });
   const pessoal = cookie;
 
   cookie = '';
@@ -170,6 +171,7 @@ test('o personal escolhe se o convite pede a anamnese', async () => {
     return { status: r.status, corpo: await r.json() };
   };
   await chamar('conta/criar', 'POST', { nome: 'Rafa Lima', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'rafa' });
+  await chamar('conta/agenda/uso', 'PUT', { usa: false });
   let r = await chamar('painel');
   assert.equal(r.corpo.personal.anamneseAtiva, true, 'ligada por padrão');
   assert.equal((await chamar('conta/anamnese', 'PUT', { ativa: 'talvez' })).status, 400);
