@@ -264,6 +264,25 @@ function irParaAlunos(novoFiltro) {
   trocarAba('alunos');
 }
 
+// Atalho da tela Início para a agenda: quantos horários estão vagos agora.
+function cartaoVagos() {
+  const ag = dados.agenda;
+  if (!ag) {
+    return el('button', { class: 'numero', onclick: () => trocarAba('agenda') },
+      el('span', { class: 'pequeno suave' }, 'Horários vagos'),
+      el('strong', {}, 'Montar minha agenda'));
+  }
+  const proximos = livresDaSemana().slice(0, 4).map((h) => `${DIAS_CURTOS[h.dia]} ${rotuloHora(h.hora)}`).join(', ');
+  return el('button', { class: 'numero', onclick: () => trocarAba('agenda') },
+    el('span', { class: 'pequeno suave' }, 'Horários vagos na semana'),
+    el('strong', {}, String(ag.livres)),
+    ag.livres > 0 && el('span', { class: 'pequeno suave' }, proximos + (ag.livres > 4 ? '…' : '')),
+    (ag.semHorario.length > 0 || ag.conflitos.length > 0) && el('span', { class: 'pequeno', style: 'color: var(--coral-texto); font-weight: 600' },
+      [ag.semHorario.length ? `${ag.semHorario.length} ${ag.semHorario.length === 1 ? 'aluno sem horário' : 'alunos sem horário'}` : null,
+        ag.conflitos.length ? `${ag.conflitos.length} ${ag.conflitos.length === 1 ? 'horário com mais alunos que vagas' : 'horários com mais alunos que vagas'}` : null].filter(Boolean).join(' · '))
+  );
+}
+
 function abaInicio() {
   const f = dados.financeiro;
   const ultimo = f.meses.length - 1;
@@ -350,6 +369,7 @@ function abaInicio() {
       bloco('Pausados', String(f.alunos.pausados), () => irParaAlunos('pausado')),
       bloco('Inadimplentes', String(f.alunos.inadimplentes), () => irParaAlunos('atrasado'))
     ),
+    ehAtual && cartaoVagos(),
     ehAtual && f.alunos.inativos > 0 && el('p', { class: 'pequeno suave centro' }, `${f.alunos.inativos} ${f.alunos.inativos === 1 ? 'aluno inativo' : 'alunos inativos'}.`),
     ehAtual && !ativos.length && el('div', { class: 'cartao' },
       el('h3', {}, 'Comece cadastrando seus alunos'),
@@ -641,15 +661,9 @@ function abaAlunos() {
 
 // ---------- Fila de lembretes ----------
 
-// "pedirHorario": em vez do lembrete de pagamento, pede para o aluno informar os horários em que treina.
-function abrirFila(lista, pedirHorario = false) {
-  const texto = pedirHorario ? textoPedirHorario : textoLembrete;
-  folha = { tipo: 'fila', lista, i: 0, texto: texto(lista[0]), gerar: texto, pedirHorario, ocupado: false, aviso: '' };
+function abrirFila(lista) {
+  folha = { tipo: 'fila', lista, i: 0, texto: textoLembrete(lista[0]), ocupado: false, aviso: '' };
   desenhar();
-}
-
-function textoPedirHorario(a) {
-  return `Oi, ${primeiro(a.nome)}! Estou organizando minha agenda no Renova AI. Me diz em quais horários você treina comigo? É só tocar no link e marcar: ${linkAluno(a)}?horarios`;
 }
 
 function folhaFila() {
@@ -658,9 +672,7 @@ function folhaFila() {
   if (!a) {
     return [
       el('h2', {}, 'Tudo enviado'),
-      el('p', { class: 'suave' }, f.pedirHorario
-        ? 'Conforme os alunos marcarem os horários, a agenda se completa sozinha.'
-        : 'Cada aluno recebeu a mensagem com o link pessoal.'),
+      el('p', { class: 'suave' }, 'Cada aluno recebeu a mensagem com o link pessoal.'),
       el('button', { class: 'botao', onclick: fecharFolha }, 'Fechar'),
     ];
   }
@@ -668,7 +680,7 @@ function folhaFila() {
   const proximo = () => {
     f.i++;
     f.aviso = '';
-    if (f.lista[f.i]) f.texto = f.gerar(f.lista[f.i]);
+    if (f.lista[f.i]) f.texto = textoLembrete(f.lista[f.i]);
     desenhar();
   };
   return [
@@ -677,7 +689,7 @@ function folhaFila() {
       el('h2', {}, 'Para ' + a.nome)
     ),
     el('div', { class: 'campo' }, el('label', { for: 'msg' }, 'Você pode editar antes de enviar'), area),
-    !f.pedirHorario && el('button', {
+    el('button', {
       class: 'botao claro menor',
       disabled: f.ocupado,
       onclick: async () => {
@@ -700,10 +712,8 @@ function folhaFila() {
       onclick: (ev) => {
         // Usa o texto que estiver na caixa neste momento.
         ev.currentTarget.href = `https://wa.me/${a.whatsapp}?text=${encodeURIComponent(area.value)}`;
-        if (!f.pedirHorario) {
-          api(`alunos/${a.id}/lembrado`, 'POST', {}).catch(() => {});
-          a.lembradoHoje = true;
-        }
+        api(`alunos/${a.id}/lembrado`, 'POST', {}).catch(() => {});
+        a.lembradoHoje = true;
         setTimeout(proximo, 400);
       },
     }, 'Enviar pelo WhatsApp'),
@@ -1264,9 +1274,10 @@ function folhaFormulario() {
             await api('alunos/' + a.id, 'PUT', { ...campos, baseMeses: campos.dataInicio ? undefined : Number(base.value), status: situacao.value });
             folha = { tipo: 'aluno', id: a.id, mensalidades: null };
           } else {
-            await api('alunos', 'POST', campos);
-            folha = null;
+            const r = await api('alunos', 'POST', campos);
             filtro = 'todos';
+            // Com a agenda montada, segue direto para os horários do aluno (dá para deixar para depois).
+            folha = dados.agenda ? { tipo: 'horarios', id: r.id, escolhidos: new Set(), voltar: false, recemCadastrado: true } : null;
           }
         });
       },
@@ -1305,9 +1316,10 @@ let horarioVisto = null; // horário tocado no mapa ("dia-hora")
 const deChave = (k) => { const [dia, hora] = k.split('-'); return { dia: Number(dia), hora }; };
 const ESTADO_OCUPANTE = { ativo: '', pausa: 'em pausa', novo: 'aguardando sua confirmação' };
 const livresDaSemana = () => dados.agenda.horarios.filter((h) => h.livres > 0);
-const mensagemLivres = () => textoHorariosLivres(livresDaSemana(), dados.personal.agenda.convite !== false ? linkConvite() : '');
+const mensagemLivres = () => textoHorariosLivres(livresDaSemana(), linkConvite());
 
 function estadoDaCelula(h) {
+  if (h.excedente) return 'conflito';
   if (h.livres === h.vagas) return 'livre';
   if (h.livres > 0) return 'parcial';
   if (h.ocupantes.some((o) => o.estado === 'novo')) return 'novo';
@@ -1331,7 +1343,7 @@ function mapaDaSemana() {
       }
       const k = chaveHorario(h);
       const estado = estadoDaCelula(h);
-      const texto = estado === 'livre' ? 'livre' : h.vagas > 1 ? `${h.vagas - h.livres}/${h.vagas}` : primeiro(h.ocupantes[0].nome);
+      const texto = estado === 'livre' ? 'livre' : h.vagas > 1 || h.excedente ? `${h.ocupantes.length}/${h.vagas}` : primeiro(h.ocupantes[0].nome);
       const descricao = estado === 'livre' ? 'livre'
         : h.ocupantes.map((o) => primeiro(o.nome) + (o.estado !== 'ativo' ? ` (${ESTADO_OCUPANTE[o.estado]})` : '')).join(', ') + (h.livres ? `, ${h.livres} ${h.livres === 1 ? 'vaga' : 'vagas'}` : '');
       celulas.push(el('button', {
@@ -1353,7 +1365,8 @@ function mapaDaSemana() {
       dados.personal.agenda.vagas > 1 && item('parcial', 'Com vaga'),
       item('cheio', 'Ocupado'),
       item('pausa', 'Aluno em pausa'),
-      item('novo', 'Aguardando confirmação')
+      item('novo', 'Aguardando confirmação'),
+      dados.agenda.conflitos.length > 0 && item('conflito', 'Mais alunos que vagas')
     ),
   ];
 }
@@ -1396,6 +1409,28 @@ function detalheDoHorario(h) {
   );
 }
 
+// Horários vagos dia a dia: a consulta rápida do personal.
+function listaDeVagos() {
+  const livres = livresDaSemana();
+  const dias = ORDEM_DIAS.filter((d) => livres.some((h) => h.dia === d));
+  if (!dias.length) return el('p', { class: 'suave' }, 'Nenhum horário vago. Sua agenda está cheia.');
+  return el('div', { class: 'vagos' },
+    dias.map((d) => el('div', { class: 'vagos-dia' },
+      el('strong', {}, DIAS_CURTOS[d]),
+      el('div', { class: 'vagos-horas' },
+        livres.filter((h) => h.dia === d).map((h) => el('button', {
+          type: 'button', class: 'chip lima', 'aria-label': `${DIAS[d]} ${rotuloHora(h.hora)}, vago`,
+          onclick: () => {
+            horarioVisto = chaveHorario(h);
+            desenhar();
+            document.getElementById('detalhe-horario')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          },
+        }, rotuloHora(h.hora) + (h.vagas > 1 ? ` · ${h.livres}` : '')))
+      )
+    ))
+  );
+}
+
 function abaAgenda() {
   const ag = dados.agenda;
   if (!ag) {
@@ -1405,9 +1440,9 @@ function abaAgenda() {
         el('p', { class: 'suave' }, 'Informe os dias e horários em que você atende. O Renova.AI monta o mapa da semana com quem treina em cada horário e o que está vago.')
       ),
       el('div', { class: 'cartao', style: 'gap: 10px' },
-        ['Quando alguém quiser contratar você, envie os horários livres em um toque.',
-          'No link de convite, o aluno novo escolhe entre os horários livres. O horário fica reservado até você confirmar.',
-          'Para trocar um aluno de horário, você vê na hora para onde ele pode ir.',
+        ['Você consulta a qualquer momento os horários vagos da semana e envia para quem quer contratar em um toque.',
+          'No link de cadastro, o aluno novo escolhe entre os horários vagos e quem já treina marca os horários dele. O horário é obrigatório.',
+          'Você também coloca ou troca o horário de qualquer aluno quando quiser.',
         ].map((t, i) => el('div', { class: 'linha topo', style: 'gap: 10px' }, el('span', { class: 'etapa-num', 'aria-hidden': 'true' }, String(i + 1)), el('p', { class: 'cresce' }, t)))
       ),
       el('button', { class: 'botao', onclick: abrirConfigAgenda }, 'Montar minha agenda'),
@@ -1421,13 +1456,31 @@ function abaAgenda() {
   const fora = ag.fora.flatMap((h) => h.ocupantes.map((o) => ({ ...o, h })));
   return [
     el('div', { class: 'cartao escuro' },
-      el('p', { class: 'suave' }, 'Horários livres na semana'),
+      el('p', { class: 'suave' }, 'Horários vagos na semana'),
       el('p', { class: 'grande' }, String(ag.livres)),
       el('p', { class: 'pequeno suave' }, ag.livres
         ? `${ag.vagas - ag.livres} de ${ag.vagas} ${dados.personal.agenda.vagas > 1 ? 'vagas' : 'horários'} ocupados.`
         : 'Agenda cheia. Todos os horários estão ocupados.'),
-      el('a', { class: 'botao lima menor', href: 'https://wa.me/?text=' + encodeURIComponent(mensagemLivres()), target: '_blank', rel: 'noopener' }, 'Enviar horários livres no WhatsApp'),
-      copiarBotao
+      ag.livres > 0 && el('a', { class: 'botao lima menor', href: 'https://wa.me/?text=' + encodeURIComponent(mensagemLivres()), target: '_blank', rel: 'noopener' }, 'Enviar horários vagos no WhatsApp'),
+      ag.livres > 0 && copiarBotao
+    ),
+    el('div', { class: 'cartao', style: 'gap: 10px' },
+      el('h3', {}, 'Horários vagos'),
+      listaDeVagos()
+    ),
+    ag.conflitos.length > 0 && el('div', { class: 'cartao alerta-saude' },
+      el('h3', {}, 'Mais alunos que vagas'),
+      el('p', { class: 'pequeno' }, 'Um aluno que já treinava marcou no cadastro um horário que estava ocupado. Confira e troque quem precisar.'),
+      ag.conflitos.map((c) => el('div', { class: 'coluna', style: 'gap: 6px' },
+        el('p', { style: 'font-weight: 600' }, `${DIAS[c.dia]}, ${rotuloHora(c.hora)}`),
+        c.ocupantes.map((o) => {
+          const a = dados.alunos.find((x) => x.id === o.id);
+          return el('div', { class: 'linha entre' },
+            el('p', { class: 'cresce pequeno' }, o.nome + (o.estado === 'novo' ? ' (cadastro novo)' : '')),
+            a && el('button', { class: 'botao claro menor', style: 'width: auto; padding: 0 14px', onclick: () => abrirHorarios(a) }, 'Trocar')
+          );
+        })
+      ))
     ),
     fora.length > 0 && el('div', { class: 'cartao alerta-saude' },
       el('h3', {}, 'Fora da sua agenda'),
@@ -1442,16 +1495,7 @@ function abaAgenda() {
     ),
     ag.semHorario.length > 0 && el('div', { class: 'cartao' },
       el('h3', {}, `Alunos sem horário (${ag.semHorario.length})`),
-      dados.personal.agenda.convite !== false
-        ? [
-            el('p', { class: 'pequeno suave' }, 'Peça para eles marcarem os horários pelo link pessoal. Cada um vê só os horários vagos e a agenda se completa sozinha.'),
-            el('button', {
-              class: 'botao menor',
-              onclick: () => abrirFila(ag.semHorario.map((s) => dados.alunos.find((x) => x.id === s.id)).filter(Boolean), true),
-            }, `Pedir pelo WhatsApp (${ag.semHorario.length})`),
-            el('p', { class: 'pequeno suave' }, 'Ou toque no nome para marcar você mesmo:'),
-          ]
-        : el('p', { class: 'pequeno suave' }, 'Toque no nome para marcar o horário de quem já treina com você.'),
+      el('p', { class: 'pequeno suave' }, 'Alunos cadastrados antes da agenda. Toque no nome e marque o horário de cada um uma vez; a partir daí, os vagos ficam certos.'),
       el('div', { class: 'filtros' },
         ag.semHorario.map((s) => {
           const a = dados.alunos.find((x) => x.id === s.id);
@@ -1466,15 +1510,13 @@ function abaAgenda() {
     ),
     visto && detalheDoHorario(visto),
     el('button', { class: 'botao claro', onclick: abrirConfigAgenda }, 'Ajustar dias e horários de atendimento'),
-    el('p', { class: 'pequeno suave centro' }, dados.personal.agenda.convite !== false
-      ? 'Os alunos informam os horários pelo link: o novo no cadastro, quem já treina pelo link pessoal.'
-      : 'Os links não estão pedindo horário aos alunos. Ligue em "Ajustar dias e horários".'),
+    el('p', { class: 'pequeno suave centro' }, 'No link de cadastro, o horário é obrigatório: o aluno novo escolhe entre os vagos e quem já treina marca os seus.'),
   ];
 }
 
 // Configuração: dias, períodos, duração da aula e alunos por horário. O rascunho fica na janela até salvar.
 const PADRAO_AGENDA = () => ({
-  duracao: 60, vagas: 1, convite: true,
+  duracao: 60, vagas: 1,
   dias: Object.fromEntries([1, 2, 3, 4, 5].map((d) => [d, [['06:00', '12:00'], ['16:00', '21:00']]])),
 });
 
@@ -1561,16 +1603,6 @@ function folhaConfigAgenda() {
       type: 'button', class: 'link pequeno', style: 'align-self: flex-start',
       onclick: () => { [2, 3, 4, 5].forEach((d) => { r.dias[d] = copiaDe(r.dias[1]); }); desenhar(); },
     }, 'Repetir os horários de segunda de terça a sexta'),
-    el('div', { class: 'pergunta', role: 'group' },
-      el('p', { class: 'pergunta-titulo' }, 'Os alunos informam o horário pelo link?'),
-      el('div', { class: 'opcoes' },
-        [[true, 'Sim, pelo link'], [false, 'Não, eu marco']].map(([valor, rotulo]) => el('button', {
-          type: 'button', class: 'opcao', 'aria-pressed': String((r.convite !== false) === valor),
-          onclick: () => { r.convite = valor; desenhar(); },
-        }, rotulo))
-      ),
-      el('p', { class: 'pequeno suave' }, 'O aluno novo escolhe no cadastro e quem já treina marca o seu pelo link pessoal. Eles veem só os horários vagos, nunca quem está nos outros.')
-    ),
     contagem,
     el('button', {
       class: 'botao',
@@ -1618,7 +1650,7 @@ function folhaHorarios() {
   const dias = ORDEM_DIAS.filter((d) => ag.horarios.some((h) => h.dia === d));
   const escolhidos = [...esc].map(deChave);
   return [
-    el('h2', {}, 'Horários de ' + primeiro(a.nome)),
+    el('h2', {}, (folha.recemCadastrado ? 'Agora, os horários de ' : 'Horários de ') + primeiro(a.nome)),
     el('p', { class: 'suave' }, 'Toque nos horários em que o aluno treina toda semana. Os cinza já estão ocupados.'),
     erro && el('p', { class: 'erro', role: 'alert' }, erro),
     dias.map((d) => el('div', { class: 'coluna', style: 'gap: 6px' },
@@ -1637,7 +1669,7 @@ function folhaHorarios() {
         folha = folha.voltar ? { tipo: 'aluno', id: a.id, mensalidades: null } : null;
       }),
     }, 'Salvar horários'),
-    el('button', { class: 'link', onclick: () => (folha.voltar ? abrirAluno(a) : fecharFolha()) }, folha.voltar ? 'Voltar' : 'Fechar'),
+    el('button', { class: 'link', onclick: () => (folha.voltar ? abrirAluno(a) : fecharFolha()) }, folha.voltar ? 'Voltar' : folha.recemCadastrado ? 'Definir depois' : 'Fechar'),
   ];
 }
 
@@ -1690,14 +1722,25 @@ function abaNovos() {
     el('h3', {}, novos.length ? `Aguardando sua confirmação (${novos.length})` : 'Aguardando sua confirmação'),
     !novos.length && el('p', { class: 'suave' }, 'Ninguém por enquanto. Quando um aluno se cadastrar pelo link, ele aparece aqui.'),
     novos.map((a) => {
-      const detalhes = [a.mesInicio ? `Treina desde ${dataBR(a.dataInicio).slice(3)}` : 'Não informou quando começou', a.mesesPausa ? `${meses(a.mesesPausa)} de pausa` : null].filter(Boolean).join(', com ');
+      const detalhes = [
+        a.mesInicio ? `Treina desde ${dataBR(a.dataInicio).slice(3)}` : a.jaTreina === false ? null : 'Não informou quando começou',
+        a.mesesPausa ? `${meses(a.mesesPausa)} de pausa` : null,
+      ].filter(Boolean).join(', com ');
       // O dia de vencimento já vem com o que o aluno escolheu no cadastro, se escolheu.
       const cobranca = camposCobranca('n' + a.id, { diaVenc: a.diaVenc }, { novo: true });
       const faltando = avisoNoFormulario();
       return el('div', { class: 'cartao' },
-        el('div', {}, el('h3', {}, a.nome), el('p', { class: 'pequeno suave' }, `Cadastrou-se pelo seu link. ${detalhes}.${a.diaVenc ? ` Prefere pagar todo dia ${a.diaVenc}.` : ''} WhatsApp ${whatsLocal(a.whatsapp)}.`)),
-        a.horarios.length > 0 && el('p', { class: 'pequeno linha', style: 'gap: 6px; font-weight: 600' }, icone('relogio', { tamanho: 16 }),
-          `Escolheu ${resumoHorarios(a.horarios)}. O horário fica reservado até você confirmar ou recusar.`),
+        el('div', {}, el('h3', {}, a.nome), el('p', { class: 'pequeno suave' }, `Cadastrou-se pelo seu link.${detalhes ? ` ${detalhes}.` : ''}${a.diaVenc ? ` Prefere pagar todo dia ${a.diaVenc}.` : ''} WhatsApp ${whatsLocal(a.whatsapp)}.`)),
+        a.jaTreina != null && el('span', { class: 'chip ' + (a.jaTreina ? 'neutro' : 'lima'), style: 'align-self: flex-start' }, a.jaTreina ? 'Já treina com você' : 'Aluno novo'),
+        dados.agenda && el('div', { class: 'linha entre', style: 'gap: 10px' },
+          el('p', { class: 'pequeno linha cresce', style: 'gap: 6px; font-weight: 600' }, icone('relogio', { tamanho: 16 }),
+            a.horarios.length
+              ? (a.jaTreina ? 'Treina ' : 'Escolheu ') + resumoHorarios(a.horarios)
+              : 'Sem horário (agenda estava cheia)'),
+          el('button', { class: 'botao claro menor', style: 'width: auto; padding: 0 14px', onclick: () => abrirHorarios(a) }, a.horarios.length ? 'Ajustar' : 'Definir')
+        ),
+        dados.agenda && a.horarios.some((h) => dados.agenda.conflitos.some((c) => c.dia === h.dia && c.hora === h.hora)) &&
+          el('p', { class: 'pequeno', style: 'color: var(--coral-texto); font-weight: 600' }, 'Um desses horários já tem outro aluno. Confira antes de confirmar.'),
         a.anamnese && el('div', { class: a.anamnese.alertas.length ? 'cartao alerta-saude' : 'cartao', style: 'padding: 12px; gap: 6px' },
           el('p', { class: 'pequeno', style: 'font-weight: 600' }, a.anamnese.alertas.length ? '⚠ Anamnese com alerta de saúde' : 'Anamnese respondida'),
           a.anamnese.resumo && el('p', { class: 'pequeno' }, a.anamnese.resumo),

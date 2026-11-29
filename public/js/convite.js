@@ -9,10 +9,11 @@ let mesesParado = 1;
 let enviando = false;
 let erro = '';
 
-// Depois dos dados básicos: escolha dos horários (se o personal mostra a agenda) e a anamnese em etapas.
-// A lista de perguntas e os horários livres vêm da API.
+// Depois dos dados básicos: os horários de treino (obrigatórios quando o personal tem agenda) e a anamnese em etapas.
+// A lista de perguntas e os horários vêm da API.
 let roteiro = [];
-let agenda = null; // { duracao, livres: [{ dia, hora }] }
+let agenda = null; // { duracao, livres: [{ dia, hora }], grade: [{ dia, hora }] }
+let tipoAluno = null; // 'novo' (escolhe entre os livres) ou 'ja_treina' (marca os horários em que já treina)
 let passos = []; // 'horarios' e/ou o índice de cada bloco da anamnese
 const escolhidos = new Set(); // horários escolhidos ("dia-hora")
 let etapa = 0; // 0 = dados básicos; 1..n = posição em "passos"
@@ -28,7 +29,7 @@ const deChave = (k) => { const [dia, hora] = k.split('-'); return { dia: Number(
 const MAX_HORARIOS = 7;
 
 function montarPassos() {
-  passos = [...(agenda?.livres.length ? ['horarios'] : []), ...roteiro.map((_, i) => i)];
+  passos = [...(agenda?.grade?.length ? ['horarios'] : []), ...roteiro.map((_, i) => i)];
 }
 
 function foto() {
@@ -36,11 +37,17 @@ function foto() {
   return el('div', { class: 'foto vazia', 'aria-hidden': 'true' }, personal.nome.slice(0, 1));
 }
 
-// Etapa 0: guarda os dados básicos e segue para a anamnese.
+// Etapa 0: guarda os dados básicos e segue para os horários e a anamnese.
 function continuar(evento) {
   evento.preventDefault();
   const f = evento.target;
-  basicos = { nome: f.nome.value, whats: f.whats.value, desde: f.desde.value, dia: f.dia.value };
+  basicos = { nome: f.nome.value, whats: f.whats.value, desde: tipoAluno === 'ja_treina' ? f.desde.value : '', dia: f.dia.value };
+  if (!tipoAluno) {
+    erro = `Conte se você é aluno novo ou se já treina com ${P()}.`;
+    desenhar(basicos);
+    document.querySelector('.erro')?.scrollIntoView({ block: 'center' });
+    return;
+  }
   erro = '';
   irPara(passos.length ? 1 : 'enviar');
 }
@@ -59,7 +66,8 @@ async function enviar() {
       diaVenc: basicos.dia ? Number(basicos.dia) : null,
       aceite: true,
       anamnese: roteiro.length ? { respostas, detalhes, pularSaude, consentimentoSaude } : undefined,
-      horarios: escolhidos.size ? [...escolhidos].map(deChave) : undefined,
+      tipo: tipoAluno,
+      horarios: [...escolhidos].map(deChave),
     });
     location.href = '/a/' + token + '?novo=1';
   } catch (e) {
@@ -70,7 +78,7 @@ async function enviar() {
       try {
         agenda = (await api('convite/' + slug)).agenda || { livres: [] };
       } catch { /* mantém a lista anterior */ }
-      const livres = new Set((agenda.livres || []).map(chaveHorario));
+      const livres = new Set((tipoAluno === 'novo' ? agenda.livres || [] : agenda.grade || []).map(chaveHorario));
       for (const k of [...escolhidos]) if (!livres.has(k)) escolhidos.delete(k);
       etapa = passos.indexOf('horarios') + 1;
       window.scrollTo(0, 0);
@@ -158,15 +166,18 @@ function faltando(bloco) {
 }
 
 // Escolha dos horários fixos: só os livres aparecem, sem dizer quem está nos outros.
+// Horários de treino, obrigatórios. Aluno novo: só os livres. Quem já treina: todos os horários de atendimento,
+// para marcar os que já são dele. Ninguém vê quem ocupa os horários.
 function desenharHorarios() {
   const total = passos.length + 1;
   const ultima = etapa === passos.length;
-  const livres = agenda.livres || [];
-  const dias = ORDEM_DIAS.filter((d) => livres.some((h) => h.dia === d));
-  const seguir = (pular) => {
-    if (pular) escolhidos.clear();
-    else if (!escolhidos.size) {
-      erro = `Toque em pelo menos um horário, ou em "Prefiro combinar com ${P()}".`;
+  const jaTreina = tipoAluno === 'ja_treina';
+  const opcoes = (jaTreina ? agenda.grade : agenda.livres) || [];
+  const dias = ORDEM_DIAS.filter((d) => opcoes.some((h) => h.dia === d));
+  const semVaga = !jaTreina && !opcoes.length;
+  const seguir = () => {
+    if (!semVaga && !escolhidos.size) {
+      erro = jaTreina ? 'Marque pelo menos um horário em que você treina.' : 'Escolha pelo menos um horário de treino.';
       return desenharHorarios();
     }
     irPara(ultima ? 'enviar' : etapa + 1);
@@ -174,40 +185,41 @@ function desenharHorarios() {
   const tocar = (k) => {
     erro = '';
     if (escolhidos.has(k)) escolhidos.delete(k);
-    else if (escolhidos.size >= MAX_HORARIOS) erro = `Escolha no máximo ${MAX_HORARIOS} horários.`;
+    else if (escolhidos.size >= MAX_HORARIOS) erro = `No máximo ${MAX_HORARIOS} horários.`;
     else escolhidos.add(k);
+    const rolagem = window.scrollY;
     desenharHorarios();
+    window.scrollTo(0, rolagem);
   };
   const escolha = [...escolhidos].map(deChave);
-  const jaTreina = !!basicos?.desde; // aluno fixo: informa os horários em que já treina
   montar(
     el('div', { class: 'coluna', style: 'gap: 8px' },
       el('p', { class: 'pequeno suave' }, `Etapa ${etapa + 1} de ${total}`),
       el('div', { class: 'progresso', role: 'progressbar', 'aria-valuemin': '1', 'aria-valuemax': String(total), 'aria-valuenow': String(etapa + 1) },
         el('div', { style: `width: ${Math.round(((etapa + 1) / total) * 100)}%` })),
-      el('h1', { style: 'font-size: 28px' }, jaTreina ? 'Seus horários de treino' : 'Seus horários'),
+      el('h1', { style: 'font-size: 28px' }, jaTreina ? 'Seus horários de treino' : 'Escolha seu horário'),
       el('p', { class: 'suave' }, jaTreina
-        ? `Marque os horários em que você já treina com ${P()} toda semana.`
-        : `Escolha os horários em que você quer treinar com ${P()} toda semana. Aparecem só os que estão livres.`),
-      jaTreina && el('p', { class: 'pequeno suave' }, `Aparecem só os horários vagos na agenda. Se o seu não aparece, toque em "Prefiro combinar o horário".`),
-      !jaTreina && agenda.duracao && el('p', { class: 'pequeno suave' }, `Cada aula tem ${agenda.duracao} min. Seu horário fica reservado até ${P()} confirmar.`)
+        ? `Marque os horários em que você treina com ${P()} toda semana.`
+        : `Estes são os horários livres na agenda de ${P()}. Escolha em quais você quer treinar toda semana.`),
+      el('p', { class: 'pequeno suave' }, jaTreina
+        ? 'Se treina mais de uma vez por semana, marque todos.'
+        : `Cada aula tem ${agenda.duracao} min. O horário fica reservado para você até ${P()} confirmar.`)
     ),
     el('div', { class: 'coluna', style: 'gap: 12px' },
-      !livres.length && el('p', { class: 'aviso' }, `Os horários livres acabaram de ser preenchidos. Continue o cadastro e combine o horário com ${P()}.`),
+      semVaga && el('p', { class: 'aviso' }, `A agenda de ${P()} está cheia no momento. Continue o cadastro: ${P()} vai falar com você sobre o horário.`),
       dias.map((d) => el('div', { class: 'pergunta', role: 'group', 'aria-label': DIAS[d] },
         el('p', { class: 'pergunta-titulo' }, DIAS[d]),
-        el('div', { class: 'horas' }, livres.filter((h) => h.dia === d).map((h) => {
+        el('div', { class: 'horas' }, opcoes.filter((h) => h.dia === d).map((h) => {
           const k = chaveHorario(h);
           return el('button', { type: 'button', class: 'hora', 'aria-pressed': String(escolhidos.has(k)), 'aria-label': `${DIAS[d]} ${rotuloHora(h.hora)}`, onclick: () => tocar(k) },
             el('span', {}, rotuloHora(h.hora)));
         }))
       ))
     ),
-    escolha.length > 0 && el('p', { class: 'aviso' }, 'Você escolheu: ' + resumoHorarios(escolha)),
+    escolha.length > 0 && el('p', { class: 'aviso' }, (jaTreina ? 'Você treina: ' : 'Você escolheu: ') + resumoHorarios(escolha)),
     erro && el('p', { class: 'erro', role: 'alert' }, erro),
     el('div', { class: 'coluna fim' },
-      el('button', { class: 'botao', type: 'button', disabled: enviando, onclick: () => seguir(!livres.length) }, enviando ? 'Enviando…' : ultima ? 'Começar minha jornada' : 'Continuar'),
-      livres.length > 0 && el('button', { class: 'link', type: 'button', disabled: enviando, onclick: () => seguir(true) }, `Prefiro combinar o horário com ${P()}`),
+      el('button', { class: 'botao', type: 'button', disabled: enviando, onclick: seguir }, enviando ? 'Enviando…' : ultima ? 'Começar minha jornada' : 'Continuar'),
       el('button', { class: 'link', type: 'button', disabled: enviando, onclick: () => irPara(etapa - 1) }, 'Voltar'),
       ultima && el('p', { class: 'pequeno suave centro' },
         `Ao continuar, você concorda em compartilhar esses dados com ${P()}. `,
@@ -302,6 +314,33 @@ function desenhar(anterior) {
     quanto
   );
 
+  // Aluno novo ou que já treina: muda quais horários aparecem e se faz sentido perguntar desde quando treina.
+  const campoDesde = campo('Desde quando treina com ' + personal.nome + '? (opcional)', {
+    id: 'desde', name: 'desde', type: 'month', value: valores.desde,
+    oninput: (e) => { pausaCampo.hidden = !e.target.value; },
+    onchange: (e) => { pausaCampo.hidden = !e.target.value; },
+  }, 'input', 'Mês e ano em que começou. Conta para os seus selos.');
+  const mostrarJaTreina = () => {
+    campoDesde.hidden = tipoAluno !== 'ja_treina';
+    pausaCampo.hidden = tipoAluno !== 'ja_treina' || !document.getElementById('desde')?.value;
+  };
+  const tipo = (valor, texto) => el('button', {
+    type: 'button', class: 'opcao', 'aria-pressed': String(tipoAluno === valor),
+    onclick: (e) => {
+      if (tipoAluno !== valor) escolhidos.clear(); // os horários dependem do tipo
+      tipoAluno = valor;
+      document.querySelector('form .erro')?.remove();
+      e.currentTarget.parentElement.querySelectorAll('.opcao').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget)));
+      mostrarJaTreina();
+    },
+  }, texto);
+  const perguntaTipo = el('div', { class: 'pergunta', role: 'group' },
+    el('p', { class: 'pergunta-titulo' }, `Você já treina com ${personal.nome}?`),
+    el('div', { class: 'opcoes' }, tipo('novo', 'Sou aluno novo'), tipo('ja_treina', 'Já treino'))
+  );
+  campoDesde.hidden = tipoAluno !== 'ja_treina';
+  pausaCampo.hidden = tipoAluno !== 'ja_treina' || !valores.desde;
+
   queueMicrotask(() => {
     const campoWhats = document.getElementById('whats');
     if (campoWhats) mascararWhats(campoWhats);
@@ -316,11 +355,8 @@ function desenhar(anterior) {
     el('form', { class: 'coluna cresce', style: 'gap: 14px', onsubmit: continuar },
       campo('Seu nome', { id: 'nome', name: 'nome', type: 'text', required: true, autocomplete: 'name', value: valores.nome }),
       campo('Seu WhatsApp', { id: 'whats', name: 'whats', type: 'tel', required: true, autocomplete: 'tel', placeholder: '(62) 900000000', value: valores.whats }),
-      campo('Desde quando treina com ' + personal.nome + '? (opcional)', {
-        id: 'desde', name: 'desde', type: 'month', value: valores.desde,
-        oninput: (e) => { pausaCampo.hidden = !e.target.value; },
-        onchange: (e) => { pausaCampo.hidden = !e.target.value; },
-      }, 'input', 'Mês e ano em que começou. Conta para os seus selos.'),
+      perguntaTipo,
+      campoDesde,
       pausaCampo,
       el('div', { class: 'campo' },
         el('label', { for: 'dia' }, 'Dia do vencimento (opcional)'),

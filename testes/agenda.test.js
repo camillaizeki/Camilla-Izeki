@@ -27,7 +27,6 @@ test('grade: erros claros para o personal', () => {
   assert.throws(() => validarAgenda({ ...GRADE, dias: { 1: [['09:00', '08:00']] } }), /fim precisa ser depois/);
   assert.throws(() => validarAgenda({ ...GRADE, dias: { 1: [['06:00', '06:30']] } }), /menor que uma aula/);
   assert.throws(() => validarAgenda({ ...GRADE, dias: { 1: [['06:00', '10:00'], ['09:00', '12:00']] } }), /se sobrepõem/);
-  assert.equal(validarAgenda(GRADE).convite, true, 'mostra no convite por padrão');
 });
 
 test('mapa da semana: ativo e pausa ocupam, novo guarda a vaga, inativo libera', () => {
@@ -100,11 +99,15 @@ test('fluxo: personal monta a agenda, aluno escolhe no convite e o personal troc
   assert.ok(!r.corpo.agenda.livres.some((h) => h.dia === 1 && h.hora === '06:00'));
   assert.ok(!JSON.stringify(r.corpo.agenda).includes('Ana'));
   // Horário já ocupado: recusado sem dizer por quem, e nada é cadastrado
-  r = await chamar('convite/rafa', 'POST', { nome: 'Bia Melo', whatsapp: '62933334444', aceite: true, horarios: [{ dia: 1, hora: '06:00' }] });
+  r = await chamar('convite/rafa', 'POST', { nome: 'Bia Melo', whatsapp: '62933334444', aceite: true, tipo: 'novo', horarios: [{ dia: 1, hora: '06:00' }] });
   assert.equal(r.status, 409);
   assert.equal(r.corpo.codigo, 'ocupado');
   assert.ok(!r.corpo.erro.includes('Ana'));
-  r = await chamar('convite/rafa', 'POST', { nome: 'Bia Melo', whatsapp: '62933334444', aceite: true, horarios: [{ dia: 1, hora: '07:00' }, { dia: 3, hora: '07:00' }] });
+  // O horário é obrigatório
+  r = await chamar('convite/rafa', 'POST', { nome: 'Bia Melo', whatsapp: '62933334444', aceite: true, tipo: 'novo', horarios: [] });
+  assert.equal(r.status, 400);
+  assert.match(r.corpo.erro, /Escolha seu horário/);
+  r = await chamar('convite/rafa', 'POST', { nome: 'Bia Melo', whatsapp: '62933334444', aceite: true, tipo: 'novo', horarios: [{ dia: 1, hora: '07:00' }, { dia: 3, hora: '07:00' }] });
   assert.equal(r.status, 200);
   // O cadastro novo já guarda a vaga
   assert.equal((await chamar('convite/rafa')).corpo.agenda.livres.length, 3);
@@ -113,6 +116,7 @@ test('fluxo: personal monta a agenda, aluno escolhe no convite e o personal troc
   r = await chamar('painel');
   const bia = r.corpo.alunos.find((x) => x.nome === 'Bia Melo');
   assert.equal(bia.status, 'novo');
+  assert.equal(bia.jaTreina, false);
   assert.deepEqual(bia.horarios, [{ dia: 1, hora: '07:00' }, { dia: 3, hora: '07:00' }]);
   assert.equal(r.corpo.agenda.livres, 3);
   assert.equal(r.corpo.agenda.horarios.find((h) => h.dia === 1 && h.hora === '07:00').ocupantes[0].estado, 'novo');
@@ -138,15 +142,10 @@ test('fluxo: personal monta a agenda, aluno escolhe no convite e o personal troc
   assert.equal(r.corpo.agenda.fora.length, 0);
   assert.equal(r.corpo.agenda.livres, r.corpo.agenda.vagas);
   assert.equal((await chamar(`alunos/${ana}/horarios`, 'PUT', { horarios: [{ dia: 1, hora: '06:00' }] })).status, 400);
-
-  // O personal pode tirar a agenda do convite
-  await chamar('conta/agenda', 'PUT', { ...GRADE, convite: false });
-  cookie = '';
-  assert.equal((await chamar('convite/rafa')).corpo.agenda, null);
   esquecerBanco();
 });
 
-test('aluno que já treina informa os horários pelo link pessoal, uma vez', async () => {
+test('convite: quem já treina marca o horário dele, mesmo ocupado; aluno novo só entra nos livres', async () => {
   esquecerBanco();
   const env = { DB: bancoFalso() };
   let cookie = '';
@@ -158,44 +157,43 @@ test('aluno que já treina informa os horários pelo link pessoal, uma vez', asy
     return { status: r.status, corpo: await r.json() };
   };
   await chamar('conta/criar', 'POST', { nome: 'Rafa Lima', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'rafa' });
+  const pessoal = cookie;
+  await chamar('conta/agenda', 'PUT', { duracao: 60, vagas: 1, dias: { 1: [['06:00', '08:00']] } });
   const ana = (await chamar('alunos', 'POST', { nome: 'Ana Souza', whatsapp: '62911112222', modo: 'mensal', valor: 25000, diaVenc: 5 })).corpo.id;
-  const bia = (await chamar('alunos', 'POST', { nome: 'Bia Melo', whatsapp: '62933334444', modo: 'mensal', valor: 25000, diaVenc: 5 })).corpo.id;
-  const alunos = (await chamar('painel')).corpo.alunos;
-  const tokenAna = alunos.find((a) => a.id === ana).token;
-  const tokenBia = alunos.find((a) => a.id === bia).token;
+  await chamar(`alunos/${ana}/horarios`, 'PUT', { horarios: [{ dia: 1, hora: '06:00' }] });
 
-  // Sem agenda, o link pessoal não pede horário
-  let r = await chamar('aluno/' + tokenAna);
-  assert.equal(r.corpo.agenda, null);
-  assert.equal((await chamar(`aluno/${tokenAna}/horarios`, 'POST', { horarios: [{ dia: 1, hora: '06:00' }] })).status, 400);
-
-  await chamar('conta/agenda', 'PUT', GRADE);
-  r = await chamar('aluno/' + tokenAna);
-  assert.equal(r.corpo.agenda.livres.length, 7);
-  assert.deepEqual(r.corpo.horarios, []);
-  assert.equal((await chamar(`aluno/${tokenAna}/horarios`, 'POST', { horarios: [{ dia: 1, hora: '06:00' }, { dia: 3, hora: '06:00' }] })).status, 200);
-  r = await chamar('aluno/' + tokenAna);
-  assert.deepEqual(r.corpo.horarios, [{ dia: 1, hora: '06:00' }, { dia: 3, hora: '06:00' }]);
-  assert.equal(r.corpo.agenda, null, 'depois de informar, a troca é com o personal');
-  r = await chamar(`aluno/${tokenAna}/horarios`, 'POST', { horarios: [{ dia: 1, hora: '07:00' }] });
+  cookie = '';
+  let r = await chamar('convite/rafa');
+  assert.equal(r.corpo.agenda.livres.length, 1, 'o novo vê só o livre');
+  assert.equal(r.corpo.agenda.grade.length, 2, 'quem já treina vê todos os horários de atendimento');
+  assert.ok(!JSON.stringify(r.corpo.agenda).includes('Ana'));
+  // Quem já treina precisa marcar o horário
+  r = await chamar('convite/rafa', 'POST', { nome: 'Caio Reis', whatsapp: '62955556666', aceite: true, tipo: 'ja_treina', horarios: [] });
+  assert.equal(r.status, 400);
+  assert.match(r.corpo.erro, /Marque os horários/);
+  // Fora da grade não vale nem para quem já treina
+  r = await chamar('convite/rafa', 'POST', { nome: 'Caio Reis', whatsapp: '62955556666', aceite: true, tipo: 'ja_treina', horarios: [{ dia: 2, hora: '06:00' }] });
   assert.equal(r.status, 409);
-  assert.match(r.corpo.erro, /fale com ele/);
+  // Já treina às 6h de segunda (onde a Ana está): entra, e o personal vê o conflito
+  r = await chamar('convite/rafa', 'POST', { nome: 'Caio Reis', whatsapp: '62955556666', aceite: true, tipo: 'ja_treina', horarios: [{ dia: 1, hora: '06:00' }] });
+  assert.equal(r.status, 200);
+  // Aluno novo pega o último livre; o próximo, com a agenda cheia, se cadastra sem horário
+  r = await chamar('convite/rafa', 'POST', { nome: 'Duda Paz', whatsapp: '62977778888', aceite: true, tipo: 'novo', horarios: [{ dia: 1, hora: '07:00' }] });
+  assert.equal(r.status, 200);
+  assert.equal((await chamar('convite/rafa')).corpo.agenda.livres.length, 0);
+  r = await chamar('convite/rafa', 'POST', { nome: 'Edu Lins', whatsapp: '62999990000', aceite: true, tipo: 'novo', horarios: [] });
+  assert.equal(r.status, 200);
 
-  // A Bia não vê o horário da Ana nem consegue pegá-lo
-  r = await chamar('aluno/' + tokenBia);
-  assert.equal(r.corpo.agenda.livres.length, 5);
-  r = await chamar(`aluno/${tokenBia}/horarios`, 'POST', { horarios: [{ dia: 1, hora: '06:00' }] });
-  assert.equal(r.status, 409);
-  assert.ok(!r.corpo.erro.includes('Ana'));
-
-  // O painel já mostra o horário da Ana, sem o personal digitar nada
+  cookie = pessoal;
   r = await chamar('painel');
-  assert.equal(r.corpo.agenda.horarios.find((h) => h.dia === 1 && h.hora === '06:00').ocupantes[0].nome, 'Ana Souza');
-  assert.deepEqual(r.corpo.agenda.semHorario.map((a) => a.nome), ['Bia Melo']);
-
-  // Com o pedido pelo link desligado, o aluno não marca
-  await chamar('conta/agenda', 'PUT', { ...GRADE, convite: false });
-  assert.equal((await chamar('aluno/' + tokenBia)).corpo.agenda, null);
-  assert.equal((await chamar(`aluno/${tokenBia}/horarios`, 'POST', { horarios: [{ dia: 1, hora: '07:00' }] })).status, 400);
+  const caio = r.corpo.alunos.find((x) => x.nome === 'Caio Reis');
+  assert.equal(caio.jaTreina, true);
+  assert.deepEqual(r.corpo.agenda.conflitos.map((c) => `${c.dia} ${c.hora} ${c.ocupantes.length}`), ['1 06:00 2']);
+  assert.equal(r.corpo.agenda.livres, 0);
+  // O personal resolve trocando o Caio de horário (para um que ele libera da Duda, por exemplo, recusando o cadastro)
+  await chamar(`alunos/${r.corpo.alunos.find((x) => x.nome === 'Duda Paz').id}`, 'DELETE');
+  assert.equal((await chamar(`alunos/${caio.id}/horarios`, 'PUT', { horarios: [{ dia: 1, hora: '07:00' }] })).status, 200);
+  r = await chamar('painel');
+  assert.equal(r.corpo.agenda.conflitos.length, 0);
   esquecerBanco();
 });

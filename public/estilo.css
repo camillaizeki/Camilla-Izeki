@@ -433,3 +433,11 @@ body.admin #app { max-width: 980px; }
 @media (max-width: 520px) {
   .abas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+.celula.conflito { background: var(--coral-suave); color: var(--coral-texto); border-color: var(--coral); }
+.vagos { display: flex; flex-direction: column; gap: 8px; }
+.vagos-dia { display: grid; grid-template-columns: 36px 1fr; gap: 8px; align-items: start; }
+.vagos-dia strong { font-size: 13px; padding-top: 4px; }
+.vagos-horas { display: flex; flex-wrap: wrap; gap: 6px; }
+.vagos-horas .chip { cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 30px; }
+.vagos-horas .chip::before { display: none; }
+button.numero > span { display: block; }
