@@ -130,10 +130,29 @@ test('fluxo: personal monta a agenda, aluno escolhe no convite e o personal troc
   r = await chamar('painel');
   assert.equal(r.corpo.agenda.horarios.find((h) => h.dia === 1 && h.hora === '06:00').livres, 1, 'o horário antigo fica livre');
 
-  // Mudar a grade não apaga ninguém: quem ficou fora aparece para remanejar
-  await chamar('conta/agenda', 'PUT', { ...GRADE, dias: { 1: [['06:00', '09:00']], 3: [['06:00', '08:00']] } });
+  // Nenhum horário antes ou depois do atendimento: nem o personal consegue marcar
+  r = await chamar(`alunos/${ana}/horarios`, 'PUT', { horarios: [{ dia: 1, hora: '05:00' }] });
+  assert.equal(r.status, 409);
+  assert.match(r.corpo.erro, /fora dos seus horários de atendimento/);
+  assert.equal((await chamar(`alunos/${ana}/horarios`, 'PUT', { horarios: [{ dia: 1, hora: '20:00' }] })).status, 409, 'depois do fim também não');
+
+  // Encurtar o atendimento: o app mostra quem ficaria fora e só salva com a confirmação
+  const menor = { ...GRADE, dias: { 1: [['06:00', '09:00']], 3: [['06:00', '08:00']] } };
+  r = await chamar('conta/agenda', 'PUT', menor);
+  assert.equal(r.status, 409);
+  assert.equal(r.corpo.codigo, 'fora_da_grade');
+  assert.deepEqual(r.corpo.afetados, [{ nome: 'Ana Souza', horarios: [{ dia: 1, hora: '18:00' }] }]);
+  assert.equal((await chamar('painel')).corpo.personal.agenda.dias[1].length, 2, 'nada mudou sem a confirmação');
+  r = await chamar('conta/agenda', 'PUT', { ...menor, tirarForaDaGrade: true });
+  assert.equal(r.status, 200);
+  assert.equal(r.corpo.removidos, 1);
   r = await chamar('painel');
-  assert.deepEqual(r.corpo.agenda.fora.map((f) => f.ocupantes[0].nome), ['Ana Souza']);
+  assert.equal(r.corpo.agenda.fora.length, 0);
+  assert.ok(r.corpo.agenda.semHorario.some((x) => x.nome === 'Ana Souza'), 'a Ana volta para "sem horário"');
+  // Um aluno que já tinha um horário fora também não consegue mantê-lo
+  env.DB.sqlite.exec(`INSERT INTO horarios (aluno_id, dia, hora) VALUES (${ana}, 1, '18:00')`);
+  assert.equal((await chamar(`alunos/${ana}/horarios`, 'PUT', { horarios: [{ dia: 1, hora: '18:00' }] })).status, 409);
+  env.DB.sqlite.exec(`DELETE FROM horarios WHERE aluno_id = ${ana}`);
 
   // Aluno inativo libera a vaga; recusar um cadastro novo também
   await chamar(`alunos/${ana}`, 'PUT', { modo: 'mensal', valor: 25000, diaVenc: 5, status: 'inativo' });

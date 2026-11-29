@@ -11,7 +11,7 @@ import {
   chamarMP, mpConfigurado, montarPreferencia, montarPix, dadosDoPix, montarRecorrente, statusRecorrenteDoMP, linkDoCheckout, avisoAutentico, ErroMP,
 } from '../lib/mercadopago.js';
 import { ANAMNESE, validarAnamnese, lerAnamnese, itensDaAnamnese } from '../lib/anamnese.js';
-import { validarAgenda, lerAgenda, validarHorarios, montarAgenda, livresDaAgenda, conferirVagas } from '../lib/agenda.js';
+import { validarAgenda, lerAgenda, validarHorarios, montarAgenda, livresDaAgenda, conferirVagas, foraDaGrade } from '../lib/agenda.js';
 import { horariosDaGrade } from '../public/js/agenda.js';
 import { normalizarNome } from '../public/comprovante/extracao.js'; // a mesma regra de nomes do celular
 import { faltantes, ajustesDePausa, filtroDoAluno, resumoDoMes, situacaoMensalidade, vencimentoDe, rotuloMes, serieMensal, posicaoAtual, mesesFuturos, projecaoDoMes } from '../lib/mensalidades.js';
@@ -565,8 +565,20 @@ async function rotear(request, env, partes) {
     } catch (e) {
       throw new Falha(e.message);
     }
-    await db.prepare('UPDATE personais SET agenda = ? WHERE id = ?').bind(JSON.stringify(agenda), p.id).run();
-    return json({ agenda });
+    // Nenhum horário pode ficar antes ou depois do atendimento. Se a nova grade deixa alunos de fora,
+    // o personal vê quem e confirma; esses horários saem e os alunos voltam para "sem horário".
+    const afetados = foraDaGrade(agenda, await ocupantes(db, p.id));
+    if (afetados.length && !d.tirarForaDaGrade) {
+      throw new Falha('Alguns alunos têm horário fora do novo atendimento.', 409, {
+        codigo: 'fora_da_grade',
+        afetados: afetados.map((a) => ({ nome: a.nome, horarios: a.horarios })),
+      });
+    }
+    await db.batch([
+      db.prepare('UPDATE personais SET agenda = ? WHERE id = ?').bind(JSON.stringify(agenda), p.id),
+      ...afetados.flatMap((a) => a.horarios.map((h) => db.prepare('DELETE FROM horarios WHERE aluno_id = ? AND dia = ? AND hora = ?').bind(a.id, h.dia, h.hora))),
+    ]);
+    return json({ agenda, removidos: afetados.length });
   }
 
   if (a === 'conta' && !b && metodo === 'PUT') {
