@@ -20,6 +20,10 @@ O personal acompanha tudo em um painel e envia lembretes pelo próprio WhatsApp.
 - **Pagamento adiantado:** dá para lançar um ou vários meses futuros de uma vez. O valor entra no faturamento do dia em que foi recebido, o mês futuro já aparece como pago, e a trilha do aluno só avança quando o mês chega.
 - **Pacote de aulas:** em vez de mensalidade, o aluno pode pagar por pacote (ex.: 10 aulas). O personal registra cada aula em um toque, o app mostra o saldo, avisa quando o pacote está acabando e conta o valor do pacote no faturamento do dia em que foi pago. Aulas dadas além do pacote ficam devendo, pelo valor de cada aula.
 - **Vencimento no autocadastro:** o aluno pode escolher o dia de pagamento no convite; o personal confirma ou ajusta.
+- **Agenda:** o personal informa os dias e períodos em que atende, a duração da aula e quantos alunos cabem por horário. A aba Agenda mostra o mapa da semana: horários livres, ocupados (com o nome), de aluno em pausa (o horário continua reservado) e de cadastro aguardando confirmação.
+  Um toque envia pelo WhatsApp a mensagem com os horários livres para quem quer contratar. Tocando em um horário, o personal vê quem está nele, troca o aluno de horário ou coloca outro aluno ali; os ocupados aparecem em cinza com o nome, então a troca não exige pensar.
+  No link de convite, o aluno novo escolhe entre os horários livres (sem ver quem ocupa os outros) e o horário fica reservado até o personal confirmar ou recusar. Se dois alunos tentam o mesmo horário, o segundo é avisado e escolhe outro.
+  Aluno inativo libera os horários. Quem ficou fora da grade depois de uma mudança no atendimento aparece em destaque para ser remanejado, e os alunos que já treinavam aparecem em "Alunos sem horário" para o personal definir uma vez.
 - **Pausas:** períodos com início e fim. Em cada pausa o personal escolhe se a mensalidade continua valendo.
 - **Lembretes:** o painel abre o WhatsApp do personal com a mensagem pronta para cada aluno. O tom com o aluno é sempre leve.
 - **Página do aluno:** trilha de meses, selos, Pix copia e cola e arte para compartilhar. O "Já paguei" do aluno é só um aviso; quem confirma é o personal.

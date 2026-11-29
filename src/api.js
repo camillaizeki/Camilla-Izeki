@@ -11,6 +11,7 @@ import {
   chamarMP, mpConfigurado, montarPreferencia, montarPix, dadosDoPix, montarRecorrente, statusRecorrenteDoMP, linkDoCheckout, avisoAutentico, ErroMP,
 } from '../lib/mercadopago.js';
 import { ANAMNESE, validarAnamnese, lerAnamnese, itensDaAnamnese } from '../lib/anamnese.js';
+import { validarAgenda, lerAgenda, validarHorarios, montarAgenda, livresDaAgenda, conferirVagas } from '../lib/agenda.js';
 import { normalizarNome } from '../public/comprovante/extracao.js'; // a mesma regra de nomes do celular
 import { faltantes, ajustesDePausa, filtroDoAluno, resumoDoMes, situacaoMensalidade, vencimentoDe, rotuloMes, serieMensal, posicaoAtual, mesesFuturos, projecaoDoMes } from '../lib/mensalidades.js';
 
@@ -164,8 +165,55 @@ function personalPublico(p) {
     temFoto: !!p.foto,
     temCodigo: !!p.recuperacao_hash,
     anamneseAtiva: p.anamnese_ativa !== 0,
+    agenda: lerAgenda(p.agenda),
     assinatura: assinaturaPublica(p),
   };
+}
+
+// ---------- Agenda ----------
+
+// Horários fixos de todos os alunos do personal, por aluno.
+async function horariosPorAluno(db, personalId) {
+  const linhas = (
+    await db
+      .prepare('SELECT h.aluno_id, h.dia, h.hora FROM horarios h JOIN alunos al ON al.id = h.aluno_id WHERE al.personal_id = ?')
+      .bind(personalId)
+      .all()
+  ).results || [];
+  const mapa = new Map();
+  for (const l of linhas) {
+    if (!mapa.has(l.aluno_id)) mapa.set(l.aluno_id, []);
+    mapa.get(l.aluno_id).push({ dia: l.dia, hora: l.hora });
+  }
+  return mapa;
+}
+
+// Alunos que ocupam vaga na agenda (para conferir se um horário está livre). Quem está em pausa também guarda o horário.
+async function ocupantes(db, personalId, ignorarId = 0) {
+  const mapa = await horariosPorAluno(db, personalId);
+  const alunos = (await db.prepare("SELECT id, nome, status FROM alunos WHERE personal_id = ? AND status != 'inativo' AND id != ?").bind(personalId, ignorarId).all()).results || [];
+  return alunos.map((a) => ({ id: a.id, nome: a.nome, status: a.status, horarios: mapa.get(a.id) || [] }));
+}
+
+// Troca os horários de um aluno. "mostrarNomes" é falso no convite: o aluno não vê quem ocupa cada horário.
+async function comandosHorarios(db, personal, aluno, pedidos, { mostrarNomes = true, max } = {}) {
+  const config = lerAgenda(personal.agenda);
+  let lista;
+  try {
+    lista = validarHorarios(pedidos, max);
+    if (lista.length) {
+      if (!config) throw new Error('Configure seus horários de atendimento na aba Agenda.');
+      const atuais = aluno.id ? (await horariosPorAluno(db, personal.id)).get(aluno.id) || [] : [];
+      conferirVagas(config, await ocupantes(db, personal.id, aluno.id || 0), atuais, lista, { mostrarNomes });
+    }
+  } catch (e) {
+    throw new Falha(e.message, e.codigo ? 409 : 400, e.codigo ? { codigo: e.codigo } : {});
+  }
+  const inserir = (h) =>
+    aluno.id
+      ? db.prepare('INSERT INTO horarios (aluno_id, dia, hora) VALUES (?, ?, ?)').bind(aluno.id, h.dia, h.hora)
+      : db.prepare('INSERT INTO horarios (aluno_id, dia, hora) SELECT id, ?, ? FROM alunos WHERE token = ?').bind(h.dia, h.hora, aluno.token);
+  return [...(aluno.id ? [db.prepare('DELETE FROM horarios WHERE aluno_id = ?').bind(aluno.id)] : []), ...lista.map(inserir)];
 }
 
 function normalizarWhats(valor) {
@@ -506,6 +554,20 @@ async function rotear(request, env, partes) {
     return json({ anamneseAtiva: d.ativa });
   }
 
+  // Horários de atendimento: dias, períodos, duração da aula e alunos por horário.
+  if (a === 'conta' && b === 'agenda' && metodo === 'PUT') {
+    const p = await personalLogado(request, db);
+    const d = await corpo(request);
+    let agenda;
+    try {
+      agenda = validarAgenda(d);
+    } catch (e) {
+      throw new Falha(e.message);
+    }
+    await db.prepare('UPDATE personais SET agenda = ? WHERE id = ?').bind(JSON.stringify(agenda), p.id).run();
+    return json({ agenda });
+  }
+
   if (a === 'conta' && !b && metodo === 'PUT') {
     const p = await personalLogado(request, db);
     const d = await corpo(request);
@@ -563,6 +625,7 @@ async function rotear(request, env, partes) {
         .bind(p.id)
         .all()
     ).results || [];
+    const horsPorAluno = await horariosPorAluno(db, p.id);
     const pagsPorAluno = agrupar(pags);
     const pausPorAluno = agrupar(paus);
     const pacsPorAluno = agrupar(pacs);
@@ -574,8 +637,12 @@ async function rotear(request, env, partes) {
       const r = sincronizar(db, al, pagsPorAluno.get(al.id) || [], pausas, hoje);
       comandos.push(...r.comandos);
       todos.push(...r.pagamentos);
-      return alunoParaPainel(al, r.pagamentos, pausas, hoje, pacsPorAluno.get(al.id) || [], aulsPorAluno.get(al.id) || []);
+      return {
+        ...alunoParaPainel(al, r.pagamentos, pausas, hoje, pacsPorAluno.get(al.id) || [], aulsPorAluno.get(al.id) || []),
+        horarios: al.status === 'inativo' ? [] : horsPorAluno.get(al.id) || [],
+      };
     });
+    const configAgenda = lerAgenda(p.agenda);
     if (comandos.length) await db.batch(comandos);
     // Pacotes pagos entram no faturamento pela data do recebimento; os que acabaram ou estão devendo aulas, nos totais em aberto.
     const recebimentos = [...todos, ...pacotesComoRecebimentos(pacs)];
@@ -608,6 +675,7 @@ async function rotear(request, env, partes) {
         },
       },
       alunos: saida,
+      agenda: configAgenda ? montarAgenda(configAgenda, saida) : null,
       frases: frases.map((f) => ({ id: f.id, texto: f.texto, ativa: !!f.ativa, origem: f.origem })),
     });
   }
@@ -721,7 +789,17 @@ async function rotear(request, env, partes) {
           ? [db.prepare("UPDATE pagamentos SET status = 'dispensado' WHERE aluno_id = ? AND status = 'aberto' AND mes >= ?").bind(aluno.id, mesAtual)]
           : []),
         ...(modo === 'pacote' && d.pacotePago ? comandosPacote(db, aluno.id, pacoteAulas, valor, dataISO(hoje)) : []),
+        // Aluno inativo libera os horários dele na agenda.
+        ...(status === 'inativo' ? [db.prepare('DELETE FROM horarios WHERE aluno_id = ?').bind(aluno.id)] : []),
       ]);
+      return json({ ok: true });
+    }
+
+    // Horários fixos do aluno na semana. Só confere vaga nos horários novos.
+    if (c === 'horarios' && !d4 && metodo === 'PUT') {
+      const d = await corpo(request);
+      if (aluno.status === 'inativo') throw new Falha('Aluno inativo não ocupa horário. Reative o cadastro antes.');
+      await db.batch(await comandosHorarios(db, p, aluno, d.horarios));
       return json({ ok: true });
     }
 
@@ -733,6 +811,7 @@ async function rotear(request, env, partes) {
         db.prepare('DELETE FROM aulas WHERE aluno_id = ?').bind(aluno.id),
         db.prepare('DELETE FROM comprovantes WHERE aluno_id = ?').bind(aluno.id),
         db.prepare('DELETE FROM pagadores WHERE aluno_id = ?').bind(aluno.id),
+        db.prepare('DELETE FROM horarios WHERE aluno_id = ?').bind(aluno.id),
         db.prepare('DELETE FROM alunos WHERE id = ?').bind(aluno.id),
       ]);
       return json({ ok: true });
@@ -1024,8 +1103,15 @@ async function rotear(request, env, partes) {
   if (a === 'convite' && b) {
     const p = await db.prepare('SELECT * FROM personais WHERE slug = ?').bind(String(b).toLowerCase()).first();
     if (!p) throw new Falha('Convite não encontrado. Confira o link com seu personal.', 404);
+    const agendaConvite = lerAgenda(p.agenda);
+    const agendaNoConvite = !!agendaConvite && agendaConvite.convite !== false;
     if (metodo === 'GET') {
-      return json({ personal: { nome: p.nome, slug: p.slug, temFoto: !!p.foto }, anamnese: p.anamnese_ativa !== 0 ? ANAMNESE : [] });
+      return json({
+        personal: { nome: p.nome, slug: p.slug, temFoto: !!p.foto },
+        anamnese: p.anamnese_ativa !== 0 ? ANAMNESE : [],
+        // Só os horários com vaga, sem dizer quem ocupa os outros.
+        agenda: agendaNoConvite ? { duracao: agendaConvite.duracao, livres: livresDaAgenda(agendaConvite, await ocupantes(db, p.id)) } : null,
+      });
     }
     if (metodo === 'POST') {
       const d = await corpo(request);
@@ -1058,13 +1144,19 @@ async function rotear(request, env, partes) {
       if (total.n >= 500) throw new Falha('Este personal chegou ao limite de alunos. Fale com ele.');
       const base = mesesBase(mesInicio, mesCadastro, mesCadastro, pausa); // o mês do cadastro conta quando for pago
       const token = aleatorio(12);
-      await db
-        .prepare(
-          'INSERT INTO alunos (personal_id, token, nome, whatsapp, mes_inicio, data_inicio, meses_pausa, base_meses, seq_base, mes_cadastro, status, valor, dia_venc, criado_em, anamnese) ' +
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'novo', ?, ?, ?, ?)"
-        )
-        .bind(p.id, token, nome, whats, mesInicio, mesInicio ? mesInicio + '-01' : null, pausa, base, pausa > 0 ? 0 : base, mesCadastro, null, diaAluno, new Date().toISOString(), anamnese)
-        .run();
+      // Horários escolhidos no convite: o cadastro novo já guarda a vaga até o personal confirmar ou recusar.
+      const horarios = agendaNoConvite && Array.isArray(d.horarios) && d.horarios.length
+        ? await comandosHorarios(db, p, { id: 0, token }, d.horarios, { mostrarNomes: false, max: 7 })
+        : [];
+      await db.batch([
+        db
+          .prepare(
+            'INSERT INTO alunos (personal_id, token, nome, whatsapp, mes_inicio, data_inicio, meses_pausa, base_meses, seq_base, mes_cadastro, status, valor, dia_venc, criado_em, anamnese) ' +
+              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'novo', ?, ?, ?, ?)"
+          )
+          .bind(p.id, token, nome, whats, mesInicio, mesInicio ? mesInicio + '-01' : null, pausa, base, pausa > 0 ? 0 : base, mesCadastro, null, diaAluno, new Date().toISOString(), anamnese),
+        ...horarios,
+      ]);
       return json({ token });
     }
   }
