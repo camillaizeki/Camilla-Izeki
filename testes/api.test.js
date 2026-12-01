@@ -36,6 +36,11 @@ test('fluxo completo: personal, aluno, renovação, frases, foto e IA', async ()
   assert.ok(cookie.startsWith('sessao='));
   const codigo = r.corpo.codigo;
   assert.match(codigo, /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  // Primeiro acesso: enquanto o personal não decide sobre a agenda, o link de cadastro espera
+  assert.equal((await chamar('painel')).corpo.personal.usaAgenda, null);
+  assert.equal((await chamar('convite/rafa', 'POST', { nome: 'X', whatsapp: '62900001111', aceite: true })).status, 423);
+  assert.equal((await chamar('conta/agenda/uso', 'PUT', { usa: true })).status, 400, 'sem grade não dá para ligar');
+  assert.equal((await chamar('conta/agenda/uso', 'PUT', { usa: false })).corpo.usaAgenda, false);
   assert.equal((await chamar('conta/criar', 'POST', { nome: 'Outro', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'outro' })).status, 400);
   assert.equal((await chamar('conta/criar', 'POST', { nome: 'Outro', email: 'o@exemplo.com', senha: 'senha-forte-1', slug: 'api' })).status, 400);
 

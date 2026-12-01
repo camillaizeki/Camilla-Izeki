@@ -1,5 +1,6 @@
 // Tela de convite: o aluno se cadastra pelo link do personal (/c/<link>).
 import { api, el, campo, montar, mascararWhats } from './comum.js';
+import { DIAS, ORDEM_DIAS, rotuloHora, chaveHorario, resumoHorarios } from './agenda.js';
 
 const slug = decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
 let personal = null;
@@ -8,9 +9,14 @@ let mesesParado = 1;
 let enviando = false;
 let erro = '';
 
-// Anamnese em etapas depois dos dados básicos. A lista de perguntas vem da API.
+// Depois dos dados básicos: os horários de treino (obrigatórios quando o personal tem agenda) e a anamnese em etapas.
+// A lista de perguntas e os horários vêm da API.
 let roteiro = [];
-let etapa = 0; // 0 = dados básicos; 1..n = etapas da anamnese
+let agenda = null; // { duracao, livres: [{ dia, hora }], grade: [{ dia, hora }] }
+let tipoAluno = null; // 'novo' (escolhe entre os livres) ou 'ja_treina' (marca os horários em que já treina)
+let passos = []; // 'horarios' e/ou o índice de cada bloco da anamnese
+const escolhidos = new Set(); // horários escolhidos ("dia-hora")
+let etapa = 0; // 0 = dados básicos; 1..n = posição em "passos"
 let basicos = null; // { nome, whats, desde, dia } guardados ao sair da etapa 0
 const respostas = {};
 const detalhes = {};
@@ -19,19 +25,31 @@ let consentimentoSaude = false;
 const EXCLUSIVAS = ['Nenhuma', 'Está ótimo assim', 'Nada, sou constante'];
 const P = () => personal.nome.trim(); // nome como o personal cadastrou (ex.: "Personal Fiona")
 const comNome = (t) => t.replaceAll('{personal}', P());
+const deChave = (k) => { const [dia, hora] = k.split('-'); return { dia: Number(dia), hora }; };
+const MAX_HORARIOS = 7;
+
+function montarPassos() {
+  passos = [...(agenda?.grade?.length ? ['horarios'] : []), ...roteiro.map((_, i) => i)];
+}
 
 function foto() {
   if (personal.temFoto) return el('img', { class: 'foto', src: '/api/foto/' + personal.slug, alt: 'Foto de ' + personal.nome });
   return el('div', { class: 'foto vazia', 'aria-hidden': 'true' }, personal.nome.slice(0, 1));
 }
 
-// Etapa 0: guarda os dados básicos e segue para a anamnese.
+// Etapa 0: guarda os dados básicos e segue para os horários e a anamnese.
 function continuar(evento) {
   evento.preventDefault();
   const f = evento.target;
-  basicos = { nome: f.nome.value, whats: f.whats.value, desde: f.desde.value, dia: f.dia.value };
+  basicos = { nome: f.nome.value, whats: f.whats.value, desde: tipoAluno === 'ja_treina' ? f.desde.value : '', dia: f.dia.value };
+  if (!tipoAluno) {
+    erro = `Conte se você é aluno novo ou se já treina com ${P()}.`;
+    desenhar(basicos);
+    document.querySelector('.erro')?.scrollIntoView({ block: 'center' });
+    return;
+  }
   erro = '';
-  irPara(roteiro.length ? 1 : 'enviar');
+  irPara(passos.length ? 1 : 'enviar');
 }
 
 async function enviar() {
@@ -48,11 +66,23 @@ async function enviar() {
       diaVenc: basicos.dia ? Number(basicos.dia) : null,
       aceite: true,
       anamnese: roteiro.length ? { respostas, detalhes, pularSaude, consentimentoSaude } : undefined,
+      tipo: tipoAluno,
+      horarios: [...escolhidos].map(deChave),
     });
     location.href = '/a/' + token + '?novo=1';
   } catch (e) {
     erro = e.message;
     enviando = false;
+    // Alguém pegou o horário antes: atualiza os livres e volta para a escolha.
+    if (e.status === 409 && e.dados?.codigo && passos.includes('horarios')) {
+      try {
+        agenda = (await api('convite/' + slug)).agenda || { livres: [] };
+      } catch { /* mantém a lista anterior */ }
+      const livres = new Set((tipoAluno === 'novo' ? agenda.livres || [] : agenda.grade || []).map(chaveHorario));
+      for (const k of [...escolhidos]) if (!livres.has(k)) escolhidos.delete(k);
+      etapa = passos.indexOf('horarios') + 1;
+      window.scrollTo(0, 0);
+    }
     desenharEtapa();
   }
 }
@@ -135,10 +165,75 @@ function faltando(bloco) {
   return null;
 }
 
+// Escolha dos horários fixos: só os livres aparecem, sem dizer quem está nos outros.
+// Horários de treino, obrigatórios. Aluno novo: só os livres. Quem já treina: todos os horários de atendimento,
+// para marcar os que já são dele. Ninguém vê quem ocupa os horários.
+function desenharHorarios() {
+  const total = passos.length + 1;
+  const ultima = etapa === passos.length;
+  const jaTreina = tipoAluno === 'ja_treina';
+  const opcoes = (jaTreina ? agenda.grade : agenda.livres) || [];
+  const dias = ORDEM_DIAS.filter((d) => opcoes.some((h) => h.dia === d));
+  const semVaga = !jaTreina && !opcoes.length;
+  const seguir = () => {
+    if (!semVaga && !escolhidos.size) {
+      erro = jaTreina ? 'Marque pelo menos um horário em que você treina.' : 'Escolha pelo menos um horário de treino.';
+      return desenharHorarios();
+    }
+    irPara(ultima ? 'enviar' : etapa + 1);
+  };
+  const tocar = (k) => {
+    erro = '';
+    if (escolhidos.has(k)) escolhidos.delete(k);
+    else if (escolhidos.size >= MAX_HORARIOS) erro = `No máximo ${MAX_HORARIOS} horários.`;
+    else escolhidos.add(k);
+    const rolagem = window.scrollY;
+    desenharHorarios();
+    window.scrollTo(0, rolagem);
+  };
+  const escolha = [...escolhidos].map(deChave);
+  montar(
+    el('div', { class: 'coluna', style: 'gap: 8px' },
+      el('p', { class: 'pequeno suave' }, `Etapa ${etapa + 1} de ${total}`),
+      el('div', { class: 'progresso', role: 'progressbar', 'aria-valuemin': '1', 'aria-valuemax': String(total), 'aria-valuenow': String(etapa + 1) },
+        el('div', { style: `width: ${Math.round(((etapa + 1) / total) * 100)}%` })),
+      el('h1', { style: 'font-size: 28px' }, jaTreina ? 'Seus horários de treino' : 'Escolha seu horário'),
+      el('p', { class: 'suave' }, jaTreina
+        ? `Marque os horários em que você treina com ${P()} toda semana.`
+        : `Estes são os horários livres na agenda de ${P()}. Escolha em quais você quer treinar toda semana.`),
+      el('p', { class: 'pequeno suave' }, jaTreina
+        ? 'Se treina mais de uma vez por semana, marque todos.'
+        : `Cada aula tem ${agenda.duracao} min. O horário fica reservado para você até ${P()} confirmar.`)
+    ),
+    el('div', { class: 'coluna', style: 'gap: 12px' },
+      semVaga && el('p', { class: 'aviso' }, `A agenda de ${P()} está cheia no momento. Continue o cadastro: ${P()} vai falar com você sobre o horário.`),
+      dias.map((d) => el('div', { class: 'pergunta', role: 'group', 'aria-label': DIAS[d] },
+        el('p', { class: 'pergunta-titulo' }, DIAS[d]),
+        el('div', { class: 'horas' }, opcoes.filter((h) => h.dia === d).map((h) => {
+          const k = chaveHorario(h);
+          return el('button', { type: 'button', class: 'hora', 'aria-pressed': String(escolhidos.has(k)), 'aria-label': `${DIAS[d]} ${rotuloHora(h.hora)}`, onclick: () => tocar(k) },
+            el('span', {}, rotuloHora(h.hora)));
+        }))
+      ))
+    ),
+    escolha.length > 0 && el('p', { class: 'aviso' }, (jaTreina ? 'Você treina: ' : 'Você escolheu: ') + resumoHorarios(escolha)),
+    erro && el('p', { class: 'erro', role: 'alert' }, erro),
+    el('div', { class: 'coluna fim' },
+      el('button', { class: 'botao', type: 'button', disabled: enviando, onclick: seguir }, enviando ? 'Enviando…' : ultima ? 'Começar minha jornada' : 'Continuar'),
+      el('button', { class: 'link', type: 'button', disabled: enviando, onclick: () => irPara(etapa - 1) }, 'Voltar'),
+      ultima && el('p', { class: 'pequeno suave centro' },
+        `Ao continuar, você concorda em compartilhar esses dados com ${P()}. `,
+        el('a', { href: '/privacidade' }, 'Privacidade'))
+    )
+  );
+}
+
 function desenharEtapa() {
-  const bloco = roteiro[etapa - 1];
-  const total = roteiro.length + 1;
-  const ultima = etapa === roteiro.length;
+  const passo = passos[etapa - 1];
+  if (passo === 'horarios') return desenharHorarios();
+  const bloco = roteiro[passo];
+  const total = passos.length + 1;
+  const ultima = etapa === passos.length;
   const seguir = () => {
     const falta = faltando(bloco);
     if (falta) {
@@ -156,7 +251,7 @@ function desenharEtapa() {
       el('h1', { style: 'font-size: 28px' }, bloco.etapa),
       el('p', { class: 'suave' }, bloco.saude
         ? `Essas respostas ajudam ${P()} a montar um treino seguro para você. Só ${P()} vê.`
-        : etapa === 1 ? `Responda em poucos toques para ${P()} conhecer você melhor.` : 'Toque nas opções que combinam com você.')
+        : passo === 0 ? `Responda em poucos toques para ${P()} conhecer você melhor.` : 'Toque nas opções que combinam com você.')
     ),
     el('div', { class: 'coluna', style: 'gap: 12px' },
       bloco.perguntas.map(pergunta),
@@ -219,6 +314,33 @@ function desenhar(anterior) {
     quanto
   );
 
+  // Aluno novo ou que já treina: muda quais horários aparecem e se faz sentido perguntar desde quando treina.
+  const campoDesde = campo('Desde quando treina com ' + personal.nome + '? (opcional)', {
+    id: 'desde', name: 'desde', type: 'month', value: valores.desde,
+    oninput: (e) => { pausaCampo.hidden = !e.target.value; },
+    onchange: (e) => { pausaCampo.hidden = !e.target.value; },
+  }, 'input', 'Mês e ano em que começou. Conta para os seus selos.');
+  const mostrarJaTreina = () => {
+    campoDesde.hidden = tipoAluno !== 'ja_treina';
+    pausaCampo.hidden = tipoAluno !== 'ja_treina' || !document.getElementById('desde')?.value;
+  };
+  const tipo = (valor, texto) => el('button', {
+    type: 'button', class: 'opcao', 'aria-pressed': String(tipoAluno === valor),
+    onclick: (e) => {
+      if (tipoAluno !== valor) escolhidos.clear(); // os horários dependem do tipo
+      tipoAluno = valor;
+      document.querySelector('form .erro')?.remove();
+      e.currentTarget.parentElement.querySelectorAll('.opcao').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget)));
+      mostrarJaTreina();
+    },
+  }, texto);
+  const perguntaTipo = el('div', { class: 'pergunta', role: 'group' },
+    el('p', { class: 'pergunta-titulo' }, `Você já treina com ${personal.nome}?`),
+    el('div', { class: 'opcoes' }, tipo('novo', 'Sou aluno novo'), tipo('ja_treina', 'Já treino'))
+  );
+  campoDesde.hidden = tipoAluno !== 'ja_treina';
+  pausaCampo.hidden = tipoAluno !== 'ja_treina' || !valores.desde;
+
   queueMicrotask(() => {
     const campoWhats = document.getElementById('whats');
     if (campoWhats) mascararWhats(campoWhats);
@@ -229,15 +351,12 @@ function desenhar(anterior) {
       el('h1', { style: 'font-size: 32px' }, personal.nome + ' te convidou'),
       el('p', { class: 'suave' }, 'Acompanhe sua jornada de treino e desbloqueie cada mês em um toque.')
     ),
-    roteiro.length > 0 && el('p', { class: 'pequeno suave' }, `Etapa 1 de ${roteiro.length + 1}`),
+    passos.length > 0 && el('p', { class: 'pequeno suave' }, `Etapa 1 de ${passos.length + 1}`),
     el('form', { class: 'coluna cresce', style: 'gap: 14px', onsubmit: continuar },
       campo('Seu nome', { id: 'nome', name: 'nome', type: 'text', required: true, autocomplete: 'name', value: valores.nome }),
       campo('Seu WhatsApp', { id: 'whats', name: 'whats', type: 'tel', required: true, autocomplete: 'tel', placeholder: '(62) 900000000', value: valores.whats }),
-      campo('Desde quando treina com ' + personal.nome + '? (opcional)', {
-        id: 'desde', name: 'desde', type: 'month', value: valores.desde,
-        oninput: (e) => { pausaCampo.hidden = !e.target.value; },
-        onchange: (e) => { pausaCampo.hidden = !e.target.value; },
-      }, 'input', 'Mês e ano em que começou. Conta para os seus selos.'),
+      perguntaTipo,
+      campoDesde,
       pausaCampo,
       el('div', { class: 'campo' },
         el('label', { for: 'dia' }, 'Dia do vencimento (opcional)'),
@@ -249,8 +368,8 @@ function desenhar(anterior) {
       ),
       erro && el('p', { class: 'erro', role: 'alert' }, erro),
       el('div', { class: 'coluna fim' },
-        el('button', { class: 'botao', type: 'submit' }, roteiro.length ? 'Continuar' : 'Começar minha jornada'),
-        !roteiro.length && el('p', { class: 'pequeno suave centro' },
+        el('button', { class: 'botao', type: 'submit' }, passos.length ? 'Continuar' : 'Começar minha jornada'),
+        !passos.length && el('p', { class: 'pequeno suave centro' },
           'Ao continuar, você concorda em compartilhar esses dados com ' + personal.nome + '. ',
           el('a', { href: '/privacidade' }, 'Privacidade')
         )
@@ -262,9 +381,22 @@ function desenhar(anterior) {
 try {
   const dadosConvite = await api('convite/' + slug);
   personal = dadosConvite.personal;
+  // O personal ainda está montando a agenda: o cadastro espera, para ninguém entrar sem horário.
+  if (dadosConvite.configurando) {
+    montar(
+      el('div', { class: 'coluna', style: 'align-items: flex-start' },
+        foto(),
+        el('h1', { style: 'font-size: 30px' }, 'Quase lá'),
+        el('p', { class: 'suave' }, `${P()} está terminando de configurar a agenda. Tente de novo em breve por este mesmo link.`)
+      )
+    );
+    throw null;
+  }
   roteiro = dadosConvite.anamnese || [];
+  agenda = dadosConvite.agenda || null;
+  montarPassos();
   document.title = 'Convite de ' + personal.nome + ' | Renova.AI';
   desenhar();
 } catch (e) {
-  montar(el('h1', {}, 'Convite não encontrado'), el('p', { class: 'suave' }, e.message));
+  if (e) montar(el('h1', {}, 'Convite não encontrado'), el('p', { class: 'suave' }, e.message));
 }
