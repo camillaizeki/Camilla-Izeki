@@ -455,6 +455,15 @@ button.numero > span { display: block; }
 .campo .grupo-link input[type='number'] { -moz-appearance: textfield; }
 details > summary { list-style-position: inside; }
 
+/* Edição do texto das condições no modelo */
+.condicao-edicao { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--linha); border-radius: 14px; background: var(--fundo); }
+.condicao-edicao input, .condicao-edicao textarea { min-width: 0; padding: 10px 12px; border: 1.5px solid var(--linha-forte); border-radius: 12px; background: var(--superficie); color: var(--tinta); font: inherit; font-size: 16px; }
+.condicao-edicao input { min-height: 44px; font-weight: 600; }
+.condicao-edicao textarea { min-height: 96px; resize: vertical; line-height: 1.45; }
+.condicao-edicao input:focus, .condicao-edicao textarea:focus { outline: none; border-color: var(--marca-forte); box-shadow: var(--anel); }
+.condicao-edicao .icone-botao { box-shadow: none; font-size: 22px; color: var(--suave); }
+.condicao-edicao.fixa { background: var(--marca-suave); border-color: transparent; }
+
 /* Página da proposta (/p/<código>) */
 .proposta-capa { gap: 6px; }
 .proposta-capa h1 { font-size: 30px; }

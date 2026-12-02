@@ -5,7 +5,7 @@ import { blocoPlanos, blocoRenovacao, textoSituacao, voltaDoCheckout, avisoPagam
 import { cartaoSuporte, botoesSuporte } from './suporte.js';
 import { abrirLeitorComprovante, abrirSeCompartilhado } from '../comprovante/leitor-ui.js';
 import { DIAS, DIAS_CURTOS, ORDEM_DIAS, DURACOES, rotuloHora, chaveHorario, horariosDaGrade, resumoHorarios, textoHorariosLivres, minutos, paraHora } from './agenda.js';
-import { modeloPadrao, faltaNoModelo, textosCondicoes, GRUPOS, GRUPOS_DA_MODALIDADE, FORMAS, LIMITES, TITULO_PROFISSIONAL } from './proposta-modelo.js';
+import { modeloPadrao, faltaNoModelo, textosCondicoes, DESISTENCIA, GRUPOS, GRUPOS_DA_MODALIDADE, FORMAS, LIMITES, TITULO_PROFISSIONAL } from './proposta-modelo.js';
 
 let dados = null; // { personal, hoje, mesAtual, resumo, financeiro, alunos, agenda, frases, propostas }
 let aba = 'inicio';
@@ -1427,6 +1427,7 @@ function abrirModeloProposta(depois = null, extra = null) {
   // Modelo salvo sem uma das seções (ex.: começou a atender online depois): completa com o padrão.
   const padrao = modeloPadrao(dados.personal);
   for (const m of ['presencial', 'online']) if (!base[m]) base[m] = padrao[m];
+  base.textos = { presencial: null, online: null, ...base.textos };
   if (base.whatsapp) base.whatsapp = whatsLocal(base.whatsapp);
   folha = { tipo: 'modeloProposta', modelo: base, depois, extra };
   desenhar();
@@ -1484,7 +1485,7 @@ function folhaModeloProposta() {
     return el('div', { class: 'campo' },
       el('label', { for: 'cond-' + chave }, rotulo),
       el('div', { class: 'grupo-link' },
-        el('input', { id: 'cond-' + chave, type: 'number', inputmode: 'numeric', min: String(min), max: String(max), value: c[chave] ?? '', oninput: (e) => { c[chave] = e.target.value === '' ? '' : Number(e.target.value); } }),
+        el('input', { id: 'cond-' + chave, type: 'number', inputmode: 'numeric', min: String(min), max: String(max), value: c[chave] ?? '', oninput: (e) => { c[chave] = e.target.value === '' ? '' : Number(e.target.value); }, onchange: () => desenharTextos() }),
         el('span', { style: 'padding: 0 14px 0 4px; font-size: 14px' }, unidade)
       )
     );
@@ -1509,6 +1510,49 @@ function folhaModeloProposta() {
     );
   };
 
+  // Editor do texto das condições. Enquanto o personal não mexe, mostra o texto padrão gerado dos números.
+  // Ao editar qualquer campo, a modalidade passa a usar o texto próprio (os números deixam de mudar o texto).
+  const modsTexto = ['presencial', 'online'].filter((x) => atende.has(x));
+  if (!modsTexto.includes(folha.textoAba)) folha.textoAba = modsTexto[0];
+  const caixaTextos = el('div', { class: 'coluna', style: 'gap: 12px; margin-top: 12px' });
+  // A caixa de texto cresce com o conteúdo, para a condição aparecer inteira.
+  const ajustarAltura = (t) => { if (!t.offsetParent) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 3 + 'px'; };
+  const ajustarTodas = () => requestAnimationFrame(() => caixaTextos.querySelectorAll('textarea').forEach(ajustarAltura));
+  function textoPadrao(mod) {
+    const cond = Object.fromEntries(Object.entries(LIMITES).map(([k, [, , padrao]]) => [k, c[k] === '' || c[k] == null ? padrao : c[k]]));
+    return textosCondicoes(mod, { ...cond, formas: c.formas.length ? c.formas : ['pix'] }, null)
+      .filter((x) => x.titulo !== DESISTENCIA.titulo);
+  }
+  function desenharTextos() {
+    const mod = folha.textoAba;
+    const proprio = !!m.textos[mod];
+    const lista = m.textos[mod] || textoPadrao(mod);
+    const assumir = () => { if (!m.textos[mod]) m.textos[mod] = lista; };
+    caixaTextos.replaceChildren(...[
+      modsTexto.length > 1 && el('div', { class: 'filtros' }, modsTexto.map((x) => el('button', {
+        type: 'button', class: 'filtro', 'aria-pressed': String(x === mod), onclick: () => { folha.textoAba = x; desenharTextos(); },
+      }, x === 'online' ? 'Online' : 'Presencial'))),
+      el('p', { class: 'pequeno suave' }, proprio
+        ? 'Você está usando o seu texto. Os números acima não mudam mais estas condições.'
+        : 'Este é o texto padrão. Toque em qualquer trecho para mudar.'),
+      ...lista.map((x) => el('div', { class: 'condicao-edicao' },
+        el('div', { class: 'linha', style: 'gap: 8px' },
+          el('input', { type: 'text', class: 'cresce', 'aria-label': 'Título da condição', maxlength: '40', placeholder: 'Título', value: x.titulo, oninput: (e) => { assumir(); x.titulo = e.target.value; } }),
+          el('button', { type: 'button', class: 'icone-botao', 'aria-label': 'Remover condição', onclick: () => { assumir(); lista.splice(lista.indexOf(x), 1); desenharTextos(); } }, '×')
+        ),
+        el('textarea', { rows: '3', 'aria-label': 'Texto de ' + (x.titulo || 'condição'), maxlength: '600', value: x.texto, oninput: (e) => { assumir(); x.texto = e.target.value; ajustarAltura(e.target); } })
+      )),
+      el('button', { type: 'button', class: 'link pequeno', style: 'align-self: flex-start; min-height: 32px', onclick: () => { assumir(); lista.push({ titulo: '', texto: '' }); desenharTextos(); caixaTextos.querySelector('.condicao-edicao:last-of-type input')?.focus(); } }, '+ Adicionar condição'),
+      mod === 'online' && el('div', { class: 'condicao-edicao fixa' },
+        el('p', { class: 'pequeno', style: 'font-weight: 600' }, DESISTENCIA.titulo + ' · prazo legal, entra sempre'),
+        el('p', { class: 'pequeno suave' }, DESISTENCIA.texto)
+      ),
+      proprio && el('button', { type: 'button', class: 'link pequeno', style: 'align-self: flex-start; min-height: 32px', onclick: () => { if (confirm('Voltar ao texto padrão? O texto que você escreveu será descartado.')) { m.textos[mod] = null; desenharTextos(); } } }, 'Voltar ao texto padrão'),
+    ].filter(Boolean));
+    ajustarTodas();
+  }
+  desenharTextos();
+
   function ler() {
     const cref = m.cref.trim();
     if (cref.length < 3) return { erro: 'Informe o seu CREF.' };
@@ -1520,6 +1564,14 @@ function folhaModeloProposta() {
       const semDescricao = linhas.find((x) => x.valor && !x.descricao.trim());
       if (semDescricao) return { erro: `Escreva a descrição do valor de ${reais(semDescricao.valor)}.` };
       saida[mod].precos = linhas.filter((x) => x.valor);
+    }
+    for (const mod of ['presencial', 'online']) {
+      const lista = saida.textos?.[mod];
+      if (!lista) continue;
+      const itens = lista.map((x) => ({ titulo: x.titulo.trim(), texto: x.texto.trim() })).filter((x) => x.titulo || x.texto);
+      const incompleta = itens.find((x) => !x.titulo || !x.texto);
+      if (incompleta) return { erro: incompleta.titulo ? `Escreva o texto da condição "${incompleta.titulo}".` : 'Toda condição precisa de um título.' };
+      saida.textos[mod] = itens.length ? itens : null;
     }
     const precisa = folha.depois?.rascunho?.modalidade;
     if (precisa && !saida[precisa].precos.length) return { erro: `Informe ao menos um valor ${precisa === 'online' ? 'da consultoria online' : 'do presencial'}.` };
@@ -1570,20 +1622,11 @@ function folhaModeloProposta() {
         temPresencial && el('div', { class: 'dupla' }, num('antecedencia', 'Aviso para remarcar', 'horas'), num('reposicoes', 'Reposições por mês', 'aulas')),
         el('div', { class: 'dupla' }, num('atraso', 'Suspende após', 'dias'), num('pausa', 'Pausa por ano', 'dias')),
         el('div', { class: 'dupla' }, num('avisoPrevio', 'Aviso para encerrar', 'dias'), num('validade', 'Validade da proposta', 'dias')),
-        el('p', { class: 'pequeno suave' }, 'O texto das condições sai pronto destes números, curto e sem multa. ' +
+        el('p', { class: 'pequeno suave' }, 'O texto das condições sai pronto destes números, curto e sem multa. Se quiser, você muda o texto abaixo. ' +
           (atende.has('online') ? 'No online, entra também o prazo legal de 7 dias para desistir.' : '')),
-        el('details', {
-          ontoggle: (e) => {
-            if (!e.target.open) return;
-            const mod = temPresencial ? 'presencial' : 'online';
-            const lista = e.target.querySelector('.previa-condicoes');
-            const cond = Object.fromEntries(Object.entries(LIMITES).map(([k, [, , padrao]]) => [k, c[k] === '' || c[k] == null ? padrao : c[k]]));
-            lista.replaceChildren(...textosCondicoes(mod, { ...cond, formas: c.formas.length ? c.formas : ['pix'] }, null)
-              .map((x) => el('p', { class: 'pequeno' }, el('strong', {}, x.titulo + '. '), x.texto)));
-          },
-        },
-          el('summary', { class: 'pequeno', style: 'cursor: pointer; font-weight: 600' }, 'Ver o texto das condições'),
-          el('div', { class: 'coluna previa-condicoes', style: 'gap: 8px; margin-top: 10px' })
+        el('details', { open: !!folha.textoAberto, ontoggle: (e) => { folha.textoAberto = e.target.open; ajustarTodas(); } },
+          el('summary', { class: 'pequeno', style: 'cursor: pointer; font-weight: 600' }, 'Ver e editar o texto das condições'),
+          caixaTextos
         )
       ),
       faltando,
