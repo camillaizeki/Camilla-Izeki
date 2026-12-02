@@ -132,11 +132,12 @@ function desenhar() {
           el('p', { class: 'preco-valor' }, reais(x.valor), el('span', {}, g.unidade))
         ))
       )),
-      pr.observacao && el('p', { class: 'aviso', style: 'font-weight: 500' }, pr.observacao)
+      pr.pagamento.textoProprio && pr.pagamento.dia && el('p', { class: 'pequeno' }, el('span', { class: 'suave' }, 'Vencimento: '), `todo dia ${pr.pagamento.dia}`),
+      pr.observacao && el('p', { class: 'aviso', style: 'font-weight: 500; white-space: pre-line' }, pr.observacao)
     ),
     secao('Condições',
       el('div', { class: 'cartao', style: 'gap: 12px' },
-        pr.condicoes.map((c) => el('div', {}, el('p', { style: 'font-weight: 600' }, c.titulo), el('p', { class: 'pequeno suave' }, c.texto)))
+        pr.condicoes.map((c) => el('div', {}, el('p', { style: 'font-weight: 600' }, c.titulo), el('p', { class: 'pequeno suave', style: 'white-space: pre-line' }, c.texto)))
       )
     ),
     cartaoAceite(),

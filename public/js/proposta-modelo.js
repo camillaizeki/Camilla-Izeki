@@ -96,6 +96,20 @@ export function validarModelo(d, { normalizarWhats = (w) => String(w || '').repl
     if (!Number.isInteger(n) || n < min || n > max) throw new Error('Confira os números das condições.');
     condicoes[k] = n;
   }
+  // Texto das condições escrito pelo personal (null = texto padrão). A desistência legal não entra aqui.
+  const textos = {};
+  for (const m of ['presencial', 'online']) {
+    const v = d.textos?.[m];
+    if (v == null) { textos[m] = null; continue; }
+    if (!Array.isArray(v) || v.length > 12) throw new Error('São no máximo 12 condições.');
+    const itens = v
+      .map((x) => ({ titulo: limpo(x?.titulo, 40), texto: String(x?.texto ?? '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 600) }))
+      .filter((x) => x.titulo || x.texto)
+      .filter((x) => x.titulo.toLowerCase() !== DESISTENCIA.titulo.toLowerCase());
+    const incompleta = itens.find((x) => !x.titulo || !x.texto);
+    if (incompleta) throw new Error(incompleta.titulo ? `Escreva o texto da condição "${incompleta.titulo}".` : 'Toda condição precisa de um título.');
+    textos[m] = itens.length ? itens : null;
+  }
   condicoes.formas = (Array.isArray(c.formas) ? c.formas : []).filter((f, i, todas) => FORMAS[f] && todas.indexOf(f) === i);
   if (!condicoes.formas.length) throw new Error('Escolha ao menos uma forma de pagamento.');
   return {
@@ -108,6 +122,7 @@ export function validarModelo(d, { normalizarWhats = (w) => String(w || '').repl
     presencial: { locais: limpo(d.presencial?.locais, 160), incluso: lista(d.presencial?.incluso, 12, 120), precos: precos(d.presencial, 'presencial') },
     online: { incluso: lista(d.online?.incluso, 12, 120), precos: precos(d.online, 'online') },
     condicoes,
+    textos,
   };
 }
 
@@ -126,6 +141,12 @@ export function faltaNoModelo(modelo, modalidade) {
   if (!modelo[modalidade]?.precos?.length) return 'valores';
   return null;
 }
+
+// Prazo legal do online: sempre entra na proposta e não é editável.
+export const DESISTENCIA = {
+  titulo: 'Desistência',
+  texto: 'Como a contratação é feita a distância, você pode desistir em até 7 dias após o aceite, com devolução integral do que pagou (art. 49 do Código de Defesa do Consumidor).',
+};
 
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const juntar = (itens) => (itens.length <= 1 ? itens.join('') : itens.slice(0, -1).join(', ') + ' ou ' + itens[itens.length - 1]);
@@ -163,14 +184,17 @@ export function textosCondicoes(modalidade, c, dia) {
       ? `O acompanhamento não tem prazo para acabar. Qualquer um de nós pode encerrar avisando com ${plural(c.avisoPrevio, 'dia', 'dias')} de antecedência, sem multa. O período já utilizado continua devido.`
       : 'O acompanhamento não tem prazo para acabar. Qualquer um de nós pode encerrar a qualquer momento, sem multa. O período já utilizado continua devido.',
   });
-  if (online) {
-    saida.push({
-      titulo: 'Desistência',
-      texto: 'Como a contratação é feita a distância, você pode desistir em até 7 dias após o aceite, com devolução integral do que pagou (art. 49 do Código de Defesa do Consumidor).',
-    });
-  }
+  if (online) saida.push({ ...DESISTENCIA });
   saida.push({ titulo: 'Seus dados', texto: 'Seus dados e informações de saúde são usados só para o seu acompanhamento e não são repassados a ninguém.' });
   return saida;
+}
+
+// Condições de uma modalidade: o texto que o personal escreveu (se personalizou) ou o padrão gerado dos números.
+// No online, a desistência legal entra sempre, no fim.
+export function condicoesDoModelo(modalidade, modelo, dia) {
+  const proprio = modelo.textos?.[modalidade];
+  if (!proprio?.length) return textosCondicoes(modalidade, modelo.condicoes, dia);
+  return [...proprio.map((x) => ({ titulo: x.titulo, texto: x.texto })), ...(modalidade === 'online' ? [{ ...DESISTENCIA }] : [])];
 }
 
 // Monta o conteúdo da proposta enviada (a cópia que o aluno vê e aceita).
@@ -203,9 +227,10 @@ export function montarProposta({ personal, modelo, modalidade, para, destaque = 
     grupos: GRUPOS_DA_MODALIDADE[modalidade]
       .map((g) => ({ grupo: g, rotulo: GRUPOS[g].rotulo, unidade: GRUPOS[g].unidade, itens: precos.filter((x) => x.grupo === g).map(({ descricao, valor, destaque: d }) => ({ descricao, valor, destaque: d })) }))
       .filter((g) => g.itens.length),
-    pagamento: { dia: dia || null, formas: modelo.condicoes.formas.map((f) => FORMAS[f]) },
+    // Com texto próprio, o dia do vencimento escolhido na proposta aparece junto dos valores.
+    pagamento: { dia: dia || null, formas: modelo.condicoes.formas.map((f) => FORMAS[f]), textoProprio: !!modelo.textos?.[modalidade]?.length },
     observacao: observacao || '',
-    condicoes: textosCondicoes(modalidade, modelo.condicoes, dia),
+    condicoes: condicoesDoModelo(modalidade, modelo, dia),
   };
 }
 

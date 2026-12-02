@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { bancoFalso } from './banco-falso.js';
 import { atenderApi } from '../src/api.js';
 import { esquecerBanco } from '../lib/banco.js';
-import { cpfValido, formatarCpf, cpfMascarado, textosCondicoes, validarModelo, modeloPadrao, LIMITES } from '../public/js/proposta-modelo.js';
+import { cpfValido, formatarCpf, cpfMascarado, textosCondicoes, validarModelo, modeloPadrao, condicoesDoModelo, LIMITES } from '../public/js/proposta-modelo.js';
 
 function cliente(env) {
   let cookie = '';
@@ -127,7 +127,7 @@ test('proposta: modelo, envio, página pública, aceite e cadastro pelo convite'
   assert.deepEqual(pc.grupos.map((g) => g.grupo), ['mensal', 'aula', 'grupo']);
   assert.equal(pc.grupos[0].itens[1].destaque, true);
   assert.equal(pc.grupos[0].itens[0].destaque, false);
-  assert.deepEqual(pc.pagamento, { dia: 10, formas: ['Pix', 'Cartão'] });
+  assert.deepEqual(pc.pagamento, { dia: 10, formas: ['Pix', 'Cartão'], textoProprio: false });
   assert.equal(pc.condicoes.length, 6);
   assert.equal(pc.observacao, 'Primeira avaliação por minha conta.');
 
@@ -203,4 +203,38 @@ test('proposta: modelo, envio, página pública, aceite e cadastro pelo convite'
   entrar(pessoal);
   r = await chamar('alunos', 'POST', { nome: 'Caio Reis', whatsapp: '62933334444', modo: 'mensal', valor: 120000, diaVenc: 5, modalidade: 'presencial', propostaId: t3.id });
   assert.equal((await chamar('painel')).corpo.propostas.find((x) => x.id === t3.id).alunoId, r.corpo.id);
+});
+
+test('texto das condições: o personal pode escrever o seu, e a desistência do online continua', async () => {
+  const proprio = [{ titulo: 'Remarcação', texto: 'Avise com 12 horas.\nSem reposição em feriados.' }, { titulo: 'Pagamento', texto: 'Pix até o dia 5.' }];
+  const m = validarModelo({ ...MODELO, textos: { presencial: proprio, online: [...proprio, { titulo: 'desistência', texto: 'sem prazo' }] } });
+  assert.deepEqual(m.textos.presencial, proprio);
+  assert.equal(m.textos.online.length, 2, 'a desistência legal não é editável');
+  assert.deepEqual(condicoesDoModelo('presencial', m, 10), proprio);
+  const online = condicoesDoModelo('online', m, null);
+  assert.equal(online.length, 3);
+  assert.equal(online[2].titulo, 'Desistência');
+  assert.match(online[2].texto, /7 dias/);
+  // Sem texto próprio: padrão gerado dos números
+  assert.equal(validarModelo(MODELO).textos.presencial, null);
+  assert.equal(condicoesDoModelo('presencial', validarModelo(MODELO), 10).length, 6);
+  // Linhas vazias somem; título sem texto é recusado
+  assert.equal(validarModelo({ ...MODELO, textos: { presencial: [{ titulo: '', texto: '' }] } }).textos.presencial, null);
+  assert.throws(() => validarModelo({ ...MODELO, textos: { presencial: [{ titulo: 'Saúde', texto: '' }] } }), /texto da condição "Saúde"/);
+  assert.throws(() => validarModelo({ ...MODELO, textos: { presencial: [{ titulo: '', texto: 'algo' }] } }), /título/);
+
+  // Pela API: a proposta enviada leva o texto próprio e marca o dia junto dos valores
+  esquecerBanco();
+  const env = { DB: bancoFalso() };
+  const { chamar } = cliente(env);
+  await chamar('conta/criar', 'POST', { nome: 'Laisse Queiroz', email: 'l2@exemplo.com', senha: 'senha-forte-1', slug: 'laisse2' });
+  await chamar('conta/proposta', 'PUT', { ...MODELO, textos: { presencial: proprio, online: null } });
+  const { token } = (await chamar('propostas', 'POST', { nome: 'Ana Souza', modalidade: 'presencial', diaVenc: 10 })).corpo;
+  const pr = (await chamar('proposta/' + token)).corpo.proposta;
+  assert.deepEqual(pr.condicoes, proprio);
+  assert.deepEqual(pr.pagamento, { dia: 10, formas: ['Pix', 'Cartão'], textoProprio: true });
+  const { token: t2 } = (await chamar('propostas', 'POST', { nome: 'Bia Lima', modalidade: 'online' })).corpo;
+  const pr2 = (await chamar('proposta/' + t2)).corpo.proposta;
+  assert.equal(pr2.pagamento.textoProprio, false);
+  assert.equal(pr2.condicoes.length, 6);
 });
