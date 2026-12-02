@@ -17,10 +17,11 @@ export default {
       return Response.redirect(new URL('/painel?comprovante=reenviar', url).href, 303);
     }
 
-    // Endereços bonitos: /c/<link do personal> e /a/<código do aluno>
+    // Endereços bonitos: /c/<link do personal>, /a/<código do aluno> e /p/<código da proposta>
     if (request.method === 'GET' && partes.length === 2) {
       if (partes[0] === 'c') return entregarPagina({ request, env }, '/convite');
       if (partes[0] === 'a') return entregarPagina({ request, env }, '/aluno');
+      if (partes[0] === 'p') return entregarPagina({ request, env }, '/proposta');
     }
 
     return env.ASSETS.fetch(request);
