@@ -14,9 +14,10 @@ import { ANAMNESE, validarAnamnese, lerAnamnese, itensDaAnamnese } from '../lib/
 import { validarAgenda, lerAgenda, validarHorarios, montarAgenda, livresDaAgenda, conferirVagas, foraDaGrade } from '../lib/agenda.js';
 import { horariosDaGrade } from '../public/js/agenda.js';
 import { normalizarNome } from '../public/comprovante/extracao.js'; // a mesma regra de nomes do celular
+import { validarModelo, lerModelo, faltaNoModelo, montarProposta, planoDestacado, cpfValido, cpfMascarado } from '../public/js/proposta-modelo.js';
 import { faltantes, ajustesDePausa, filtroDoAluno, resumoDoMes, situacaoMensalidade, vencimentoDe, rotuloMes, serieMensal, posicaoAtual, mesesFuturos, projecaoDoMes } from '../lib/mensalidades.js';
 
-const RESERVADOS = ['api', 'painel', 'aluno', 'convite', 'admin', 'renova', 'renovaai', 'privacidade', 'c', 'a'];
+const RESERVADOS = ['api', 'painel', 'aluno', 'convite', 'admin', 'renova', 'renovaai', 'privacidade', 'proposta', 'c', 'a', 'p'];
 // Modelos de IA, em ordem de preferência: se o primeiro falhar, tenta o seguinte.
 // O antigo @cf/meta/llama-3.1-8b-instruct foi desativado pela Cloudflare em 30/05/2026.
 const MODELOS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast'];
@@ -170,8 +171,48 @@ function personalPublico(p) {
     usaAgenda: p.usa_agenda == null ? null : p.usa_agenda === 1, // null: ainda não decidiu (primeiro acesso)
     modalidades: modalidadesDo(p), // presencial, online ou ambos
     modalidadesDecidida: p.modalidades != null,
+    proposta: lerModelo(p.proposta), // modelo da proposta (null: ainda não preencheu)
     assinatura: assinaturaPublica(p),
   };
+}
+
+// ---------- Propostas ----------
+// O personal envia uma proposta (valores e condições) e o aluno aceita pelo link /p/<código>, com nome e CPF.
+
+const somarDias = (iso, dias) => new Date(Date.parse(iso + 'T12:00:00Z') + dias * 86400000).toISOString().slice(0, 10);
+
+function situacaoProposta(x, hoje) {
+  if (x.aceita_em) return 'aceita';
+  if (x.valida_ate < hoje) return 'vencida';
+  return x.vista_em ? 'vista' : 'enviada';
+}
+
+function propostaParaPainel(x, hoje) {
+  const conteudo = lerModelo(x.conteudo) || {};
+  const plano = planoDestacado(conteudo);
+  return {
+    id: x.id,
+    token: x.token,
+    nome: x.nome,
+    whatsapp: x.whatsapp,
+    modalidade: x.modalidade,
+    alunoId: x.aluno_id,
+    criadaEm: x.criado_em,
+    validaAte: x.valida_ate,
+    vistaEm: x.vista_em,
+    situacao: situacaoProposta(x, hoje),
+    plano, // plano sugerido (ou null)
+    dia: conteudo.pagamento?.dia || null,
+    aceite: x.aceita_em ? { em: x.aceita_em, nome: x.aceite_nome, cpf: x.aceite_cpf, imagem: !!x.aceite_imagem } : null,
+  };
+}
+
+// Quem está logado no painel (ou null), sem travar: usado para o personal ver a própria proposta sem marcá-la como vista.
+async function personalDaSessao(request, db) {
+  const token = lerCookie(request, 'sessao');
+  if (!token) return null;
+  const s = await db.prepare('SELECT personal_id FROM sessoes WHERE token = ? AND expira_em > ?').bind(token, Math.floor(Date.now() / 1000)).first();
+  return s?.personal_id ?? null;
 }
 
 // ---------- Agenda ----------
@@ -628,6 +669,19 @@ async function rotear(request, env, partes) {
     return json({ agenda, removidos: afetados.length });
   }
 
+  // Modelo da proposta: dados profissionais, valores de cada modalidade e condições. Preenchido uma vez.
+  if (a === 'conta' && b === 'proposta' && metodo === 'PUT') {
+    const p = await personalLogado(request, db);
+    let modelo;
+    try {
+      modelo = validarModelo(await corpo(request), { normalizarWhats, ano: hojeBR().ano });
+    } catch (e) {
+      throw e instanceof Falha ? e : new Falha(e.message);
+    }
+    await db.prepare('UPDATE personais SET proposta = ? WHERE id = ?').bind(JSON.stringify(modelo), p.id).run();
+    return json({ proposta: modelo });
+  }
+
   if (a === 'conta' && !b && metodo === 'PUT') {
     const p = await personalLogado(request, db);
     const d = await corpo(request);
@@ -716,6 +770,7 @@ async function rotear(request, env, partes) {
     posicao.aVencer += somaPacote('aVencerPacote');
     posicao.emAtraso += somaPacote('emAtrasoPacote');
     const frases = (await db.prepare('SELECT id, texto, ativa, origem FROM frases WHERE personal_id = ? ORDER BY id').bind(p.id).all()).results || [];
+    const propostas = (await db.prepare('SELECT * FROM propostas WHERE personal_id = ? ORDER BY id DESC LIMIT 100').bind(p.id).all()).results || [];
     return json({
       personal: personalPublico(p),
       hoje: dataISO(hoje),
@@ -755,6 +810,7 @@ async function rotear(request, env, partes) {
       alunos: saida,
       agenda: configAgenda ? montarAgenda(configAgenda, saida.filter((x) => x.modalidade === 'presencial')) : null,
       frases: frases.map((f) => ({ id: f.id, texto: f.texto, ativa: !!f.ativa, origem: f.origem })),
+      propostas: propostas.map((x) => propostaParaPainel(x, dataISO(hoje))),
     });
   }
 
@@ -804,6 +860,10 @@ async function rotear(request, env, partes) {
       .run();
     const id = r.meta.last_row_id;
     if (modo === 'pacote' && d.pacotePago) await db.batch(comandosPacote(db, id, pacoteAulas, valor, dataISO(hoje)));
+    // Cadastro feito a partir de uma proposta aceita: a proposta passa a ser deste aluno.
+    if (d.propostaId) {
+      await db.prepare('UPDATE propostas SET aluno_id = ? WHERE id = ? AND personal_id = ? AND aluno_id IS NULL').bind(id, Number(d.propostaId), p.id).run();
+    }
     return json({ ok: true, id });
   }
 
@@ -893,6 +953,8 @@ async function rotear(request, env, partes) {
         db.prepare('DELETE FROM comprovantes WHERE aluno_id = ?').bind(aluno.id),
         db.prepare('DELETE FROM pagadores WHERE aluno_id = ?').bind(aluno.id),
         db.prepare('DELETE FROM horarios WHERE aluno_id = ?').bind(aluno.id),
+        // A proposta continua na lista do personal (com o aceite, se houve), só deixa de apontar para o aluno.
+        db.prepare('UPDATE propostas SET aluno_id = NULL WHERE aluno_id = ?').bind(aluno.id),
         db.prepare('DELETE FROM alunos WHERE id = ?').bind(aluno.id),
       ]);
       return json({ ok: true });
@@ -1101,6 +1163,88 @@ async function rotear(request, env, partes) {
     }
   }
 
+  // --- Propostas (ações do personal) ---
+  if (a === 'propostas') {
+    const p = await personalLogado(request, db);
+    if (!b && metodo === 'POST') {
+      const d = await corpo(request);
+      const modelo = lerModelo(p.proposta);
+      const modalidade = d.modalidade === 'online' ? 'online' : 'presencial';
+      const falta = faltaNoModelo(modelo, modalidade);
+      if (falta) {
+        throw new Falha(falta === 'dados' ? 'Preencha o modelo da proposta antes de enviar.' : `Cadastre ao menos um valor ${modalidade === 'online' ? 'do online' : 'do presencial'} no modelo da proposta.`, 409, { codigo: 'modelo_incompleto' });
+      }
+      let aluno = null;
+      if (d.alunoId) aluno = await alunoDoPersonal(db, p, d.alunoId);
+      const nome = aluno ? aluno.nome : texto(d.nome, 2, 60, 'nome');
+      const whatsapp = aluno ? aluno.whatsapp : String(d.whatsapp || '').trim() ? normalizarWhats(d.whatsapp) : null;
+      let destaque = null;
+      if (d.destaque != null && d.destaque !== '') destaque = inteiro(d.destaque, 0, modelo[modalidade].precos.length - 1, 'plano em destaque');
+      const dia = d.diaVenc ? inteiro(d.diaVenc, 1, 31, 'dia do vencimento') : null;
+      const observacao = String(d.observacao || '').trim().slice(0, 400);
+      const total = await db.prepare('SELECT COUNT(*) AS n FROM propostas WHERE personal_id = ?').bind(p.id).first();
+      if (total.n >= 2000) throw new Falha('Você chegou ao limite de propostas. Apague as antigas para enviar novas.');
+      const hoje = dataISO(hojeBR());
+      const validaAte = somarDias(hoje, modelo.condicoes.validade);
+      const conteudo = montarProposta({ personal: p, modelo, modalidade, para: nome, destaque, dia, observacao, hoje, validaAte });
+      const token = aleatorio(12);
+      const r = await db
+        .prepare('INSERT INTO propostas (personal_id, token, aluno_id, nome, whatsapp, modalidade, conteudo, criado_em, valida_ate) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(p.id, token, aluno?.id ?? null, nome, whatsapp, modalidade, JSON.stringify(conteudo), new Date().toISOString(), validaAte)
+        .run();
+      return json({ id: r.meta.last_row_id, token });
+    }
+    if (b && !c && metodo === 'DELETE') {
+      await db.prepare('DELETE FROM propostas WHERE id = ? AND personal_id = ?').bind(Number(b), p.id).run();
+      return json({ ok: true });
+    }
+  }
+
+  // --- Proposta (pública): o aluno vê e aceita pelo link /p/<código> ---
+  if (a === 'proposta' && b) {
+    const x = await db.prepare('SELECT * FROM propostas WHERE token = ?').bind(String(b)).first();
+    if (!x) throw new Falha('Proposta não encontrada. Peça um novo link ao seu personal.', 404);
+    const hoje = dataISO(hojeBR());
+    const p = await db.prepare('SELECT slug, nome FROM personais WHERE id = ?').bind(x.personal_id).first();
+
+    if (!c && metodo === 'GET') {
+      const dono = (await personalDaSessao(request, db)) === x.personal_id;
+      // A primeira abertura pelo aluno marca a proposta como vista (o personal conferindo não conta).
+      if (!dono && !x.vista_em) await db.prepare('UPDATE propostas SET vista_em = ? WHERE id = ? AND vista_em IS NULL').bind(new Date().toISOString(), x.id).run();
+      const conteudo = lerModelo(x.conteudo);
+      const jaAluno = x.aluno_id
+        ? true
+        : x.whatsapp
+          ? !!(await db.prepare('SELECT id FROM alunos WHERE personal_id = ? AND whatsapp = ?').bind(x.personal_id, x.whatsapp).first())
+          : false;
+      return json({
+        proposta: conteudo,
+        situacao: situacaoProposta(x, hoje),
+        dono,
+        aceite: x.aceita_em ? { em: x.aceita_em, nome: x.aceite_nome, cpf: cpfMascarado(x.aceite_cpf), imagem: !!x.aceite_imagem } : null,
+        // Depois do aceite, quem ainda não é aluno segue para o cadastro com os dados já preenchidos.
+        cadastro: jaAluno || !p ? null : { slug: p.slug, nome: x.aceite_nome || x.nome, whatsapp: x.whatsapp, modalidade: x.modalidade, dia: conteudo?.pagamento?.dia || null },
+      });
+    }
+
+    if (c === 'aceite' && metodo === 'POST') {
+      if (x.aceita_em) throw new Falha('Esta proposta já foi aceita.', 409);
+      if (x.valida_ate < hoje) throw new Falha(`Esta proposta venceu. Peça uma nova a ${p?.nome?.trim() || 'seu personal'}.`, 410);
+      const d = await corpo(request);
+      const nome = String(d.nome || '').replace(/\s+/g, ' ').trim();
+      if (nome.length < 5 || nome.length > 80 || nome.split(' ').length < 2) throw new Falha('Escreva seu nome completo.');
+      if (!cpfValido(d.cpf)) throw new Falha('Confira o CPF.');
+      if (d.aceite !== true) throw new Falha('Marque que leu e aceita a proposta.');
+      const cpf = String(d.cpf).replace(/\D/g, '');
+      const r = await db
+        .prepare('UPDATE propostas SET aceita_em = ?, aceite_nome = ?, aceite_cpf = ?, aceite_imagem = ?, aceite_ip = ?, aceite_agente = ? WHERE id = ? AND aceita_em IS NULL')
+        .bind(new Date().toISOString(), nome, cpf, d.imagem ? 1 : 0, request.headers.get('cf-connecting-ip') || null, (request.headers.get('user-agent') || '').slice(0, 200) || null, x.id)
+        .run();
+      if (!r.meta?.changes) throw new Falha('Esta proposta já foi aceita.', 409);
+      return json({ ok: true });
+    }
+  }
+
   // --- Frases da arte ---
   if (a === 'frases') {
     const p = await personalLogado(request, db);
@@ -1252,6 +1396,10 @@ async function rotear(request, env, partes) {
       const horarios = agendaConvite && pedidos.length
         ? await comandosHorarios(db, p, { id: 0, token }, pedidos, { mostrarNomes: false, max: 7, jaTreina: tipo === 'ja_treina' })
         : [];
+      // Cadastro aberto pela proposta aceita (/c/<link>?proposta=<código>): a proposta passa a ser deste aluno.
+      const vinculo = typeof d.proposta === 'string' && /^[0-9a-f]{24}$/.test(d.proposta)
+        ? [db.prepare('UPDATE propostas SET aluno_id = (SELECT id FROM alunos WHERE token = ?) WHERE token = ? AND personal_id = ? AND aluno_id IS NULL').bind(token, d.proposta, p.id)]
+        : [];
       await db.batch([
         db
           .prepare(
@@ -1261,6 +1409,7 @@ async function rotear(request, env, partes) {
           .bind(p.id, token, nome, whats, mesInicio, mesInicio ? mesInicio + '-01' : null, pausa, base, pausa > 0 ? 0 : base, mesCadastro, null, diaAluno, new Date().toISOString(), anamnese,
             tipo ? (tipo === 'ja_treina' ? 1 : 0) : null, modalidade),
         ...horarios,
+        ...vinculo,
       ]);
       return json({ token });
     }

@@ -5,8 +5,9 @@ import { blocoPlanos, blocoRenovacao, textoSituacao, voltaDoCheckout, avisoPagam
 import { cartaoSuporte, botoesSuporte } from './suporte.js';
 import { abrirLeitorComprovante, abrirSeCompartilhado } from '../comprovante/leitor-ui.js';
 import { DIAS, DIAS_CURTOS, ORDEM_DIAS, DURACOES, rotuloHora, chaveHorario, horariosDaGrade, resumoHorarios, textoHorariosLivres, minutos, paraHora } from './agenda.js';
+import { modeloPadrao, faltaNoModelo, textosCondicoes, GRUPOS, GRUPOS_DA_MODALIDADE, FORMAS, LIMITES, TITULO_PROFISSIONAL } from './proposta-modelo.js';
 
-let dados = null; // { personal, hoje, mesAtual, resumo, financeiro, alunos, agenda, frases }
+let dados = null; // { personal, hoje, mesAtual, resumo, financeiro, alunos, agenda, frases, propostas }
 let aba = 'inicio';
 let mesVisto = null; // mês mostrado no dashboard (posição em dados.financeiro.meses)
 let filtro = 'todos';
@@ -1050,6 +1051,9 @@ function folhaAluno() {
       el('button', { class: 'botao claro menor', disabled: a.status === 'inativo', onclick: () => abrirFila([a]) }, 'Enviar lembrete'),
       el('a', { class: 'botao claro menor', href: `https://wa.me/${a.whatsapp}?text=${encodeURIComponent(trilha)}`, target: '_blank', rel: 'noopener' }, 'Enviar link da trilha')
     ),
+    el('button', { class: 'botao claro menor', onclick: () => abrirNovaProposta(a) }, 'Enviar proposta'),
+    propostaDoAluno(a) && el('button', { class: 'link pequeno', style: 'align-self: flex-start; min-height: 32px', onclick: () => abrirProposta(propostaDoAluno(a)) },
+      `Proposta aceita em ${dataBR(propostaDoAluno(a).aceite.em.slice(0, 10))}`),
     folha.novaPausa && formularioPausa(a),
     el('h3', {}, ehPacote ? 'Pacotes, aulas e pausas' : 'Mensalidades e pausas'),
     !folha.mensalidades && el('p', { class: 'suave' }, 'Carregando…'),
@@ -1313,10 +1317,11 @@ function abrirFormulario(a) {
 function folhaFormulario() {
   const a = folha.id ? alunoDaFolha() : null;
   const p = dados.personal;
-  const nome = el('input', { id: 'fNome', type: 'text', required: true, autocomplete: 'off', value: a?.nome || '' });
-  const whats = mascararWhats(el('input', { id: 'fWhats', type: 'tel', required: true, autocomplete: 'off', placeholder: '(62) 900000000', value: a ? whatsLocal(a.whatsapp) : '' }));
+  const previa = !a && folha.previa; // cadastro a partir de uma proposta aceita
+  const nome = el('input', { id: 'fNome', type: 'text', required: true, autocomplete: 'off', value: a?.nome || previa?.nome || '' });
+  const whats = mascararWhats(el('input', { id: 'fWhats', type: 'tel', required: true, autocomplete: 'off', placeholder: '(62) 900000000', value: a ? whatsLocal(a.whatsapp) : previa?.whatsapp ? whatsLocal(previa.whatsapp) : '' }));
   const inicio = el('input', { id: 'fInicio', type: 'date', max: dados.hoje, value: a?.dataInicio || '' });
-  const cobranca = camposCobranca('f', a, { novo: !a });
+  const cobranca = camposCobranca('f', a || (previa && { valor: previa.valor, diaVenc: previa.diaVenc }), { novo: !a });
   const faltando = avisoNoFormulario();
   const base = el('input', { id: 'fBase', type: 'number', min: '0', max: '600', value: a ? a.baseMeses : 0 });
   const situacao = el('select', { id: 'fSituacao' }, el('option', { value: 'ativo' }, 'Ativo'), el('option', { value: 'inativo' }, 'Inativo (parou de treinar)'));
@@ -1345,6 +1350,7 @@ function folhaFormulario() {
 
   return [
     el('h2', {}, a ? 'Editar ' + primeiro(a.nome) : 'Novo aluno'),
+    previa && el('p', { class: 'aviso' }, 'Dados da proposta aceita já preenchidos. Confira e cadastre.'),
     erro && el('p', { class: 'erro', role: 'alert' }, erro),
     el('form', {
       class: 'coluna',
@@ -1358,7 +1364,7 @@ function folhaFormulario() {
             await api('alunos/' + a.id, 'PUT', { ...campos, baseMeses: campos.dataInicio ? undefined : Number(base.value), status: situacao.value });
             folha = { tipo: 'aluno', id: a.id, mensalidades: null };
           } else {
-            const r = await api('alunos', 'POST', campos);
+            const r = await api('alunos', 'POST', { ...campos, propostaId: previa?.propostaId });
             filtro = 'todos';
             // Com a agenda montada, o aluno presencial segue direto para os horários (dá para deixar para depois).
             folha = dados.agenda && modalidade === 'presencial' ? { tipo: 'horarios', id: r.id, escolhidos: new Set(), voltar: false, recemCadastrado: true } : null;
@@ -1391,6 +1397,389 @@ function folhaFormulario() {
       el('button', { class: 'link', onclick: () => (a ? irPara('aluno') : fecharFolha()) }, a ? 'Voltar' : 'Fechar')
     ),
   ];
+}
+
+// ---------- Propostas ----------
+// O personal preenche o modelo uma vez (dados profissionais, valores e condições). Depois, cada proposta é só
+// escolher para quem, a modalidade e, se quiser, um plano em destaque. O aluno aceita pelo link com nome e CPF.
+
+const SITUACAO_PROPOSTA = { enviada: ['neutro', 'Enviada'], vista: ['neutro', 'Vista'], aceita: ['lima', 'Aceita'], vencida: ['vazio', 'Vencida'] };
+const linkProposta = (x) => `${location.origin}/p/${x.token}`;
+const modeloAtual = () => dados.personal.proposta;
+let propostasAbertas = false; // lista completa na aba Novos
+
+// Proposta aceita mais recente de um aluno (pelo vínculo ou pelo WhatsApp).
+function propostaDoAluno(a) {
+  return (dados.propostas || []).find((x) => x.aceite && (x.alunoId === a.id || (!x.alunoId && x.whatsapp && x.whatsapp === a.whatsapp))) || null;
+}
+const alunoDaProposta = (x) => dados.alunos.find((a) => a.id === x.alunoId || (!x.alunoId && x.whatsapp && a.whatsapp === x.whatsapp)) || null;
+
+// Modalidades que o personal pode oferecer numa proposta (mais a do aluno, se for outra).
+function modalidadesDaProposta(a) {
+  const lista = dados.personal.modalidades === 'ambos' ? ['presencial', 'online'] : [dados.personal.modalidades === 'online' ? 'online' : 'presencial'];
+  if (a && !lista.includes(a.modalidade)) lista.push(a.modalidade);
+  return lista;
+}
+
+function abrirModeloProposta(depois = null, extra = null) {
+  erro = '';
+  const base = JSON.parse(JSON.stringify(modeloAtual() || modeloPadrao(dados.personal)));
+  // Modelo salvo sem uma das seções (ex.: começou a atender online depois): completa com o padrão.
+  const padrao = modeloPadrao(dados.personal);
+  for (const m of ['presencial', 'online']) if (!base[m]) base[m] = padrao[m];
+  if (base.whatsapp) base.whatsapp = whatsLocal(base.whatsapp);
+  folha = { tipo: 'modeloProposta', modelo: base, depois, extra };
+  desenhar();
+}
+
+function abrirNovaProposta(a = null, previa = {}) {
+  const modalidade = previa.modalidade || a?.modalidade || modalidadesDaProposta(a)[0];
+  const nova = {
+    tipo: 'novaProposta',
+    rascunho: { alunoId: a?.id || null, nome: a?.nome || previa.nome || '', whatsapp: a ? whatsLocal(a.whatsapp) : previa.whatsapp ? whatsLocal(previa.whatsapp) : '', modalidade, destaque: null, diaVenc: a?.diaVenc || previa.dia || null, observacao: '' },
+  };
+  if (faltaNoModelo(modeloAtual(), modalidade)) return abrirModeloProposta(nova, modalidade);
+  erro = '';
+  folha = nova;
+  desenhar();
+}
+
+function abrirProposta(x, extra = {}) {
+  erro = '';
+  folha = { tipo: 'proposta', id: null, proposta: x.id, ...extra };
+  desenhar();
+}
+
+// Linhas de valores de um tipo (planos mensais, por aula, em grupo): descrição + valor + remover.
+function linhasDePreco(secao, grupo) {
+  const itens = secao.precos.filter((x) => x.grupo === grupo);
+  const info = GRUPOS[grupo];
+  return el('div', { class: 'coluna', style: 'gap: 8px' },
+    el('p', { class: 'rotulo-campo' }, `${info.rotulo} `, el('span', { class: 'suave', style: 'font-weight: 400' }, `(valor ${info.unidade})`)),
+    itens.map((item) => el('div', { class: 'linha-preco' },
+      el('input', { type: 'text', 'aria-label': 'Descrição', placeholder: info.exemplo, maxlength: '60', value: item.descricao, oninput: (e) => { item.descricao = e.target.value; } }),
+      el('input', { type: 'text', inputmode: 'decimal', 'aria-label': `Valor de ${item.descricao || 'item'} em reais`, placeholder: 'R$', value: paraCampoValor(item.valor), oninput: (e) => { item.valor = paraCentavos(e.target.value) || null; } }),
+      el('button', { type: 'button', class: 'icone-botao', 'aria-label': 'Remover', onclick: () => { secao.precos.splice(secao.precos.indexOf(item), 1); desenhar(); } }, '×')
+    )),
+    el('button', { type: 'button', class: 'link pequeno', style: 'align-self: flex-start; min-height: 32px', onclick: () => { secao.precos.push({ grupo, descricao: '', valor: null }); desenhar(); } }, '+ Adicionar')
+  );
+}
+
+// Texto em várias linhas (formação, o que está incluso): uma por linha.
+const campoLinhas = (id, rotulo, valor, aoMudar, dica, placeholder = '') => el('div', { class: 'campo' },
+  el('label', { for: id }, rotulo),
+  el('textarea', { id, rows: '4', placeholder, value: valor.join('\n'), style: 'min-height: 104px', oninput: (e) => aoMudar(e.target.value.split('\n')) }),
+  dica && el('p', { class: 'pequeno suave' }, dica)
+);
+
+function folhaModeloProposta() {
+  const m = folha.modelo;
+  const c = m.condicoes;
+  const atende = new Set(modalidadesDaProposta(null));
+  if (folha.extra) atende.add(folha.extra);
+  const temPresencial = atende.has('presencial');
+  const faltando = avisoNoFormulario();
+  const num = (chave, rotulo, unidade) => {
+    const [min, max] = LIMITES[chave];
+    return el('div', { class: 'campo' },
+      el('label', { for: 'cond-' + chave }, rotulo),
+      el('div', { class: 'grupo-link' },
+        el('input', { id: 'cond-' + chave, type: 'number', inputmode: 'numeric', min: String(min), max: String(max), value: c[chave] ?? '', oninput: (e) => { c[chave] = e.target.value === '' ? '' : Number(e.target.value); } }),
+        el('span', { style: 'padding: 0 14px 0 4px; font-size: 14px' }, unidade)
+      )
+    );
+  };
+  const formas = el('div', { class: 'filtros' },
+    Object.entries(FORMAS).map(([valor, rotulo]) => el('button', {
+      type: 'button', class: 'filtro', 'aria-pressed': String(c.formas.includes(valor)),
+      onclick: (e) => {
+        c.formas = c.formas.includes(valor) ? c.formas.filter((f) => f !== valor) : [...c.formas, valor];
+        e.currentTarget.setAttribute('aria-pressed', String(c.formas.includes(valor)));
+      },
+    }, rotulo))
+  );
+  const secaoModalidade = (mod) => {
+    const s = m[mod];
+    return el('div', { class: 'cartao' },
+      el('h3', {}, mod === 'online' ? 'Consultoria online' : 'Presencial'),
+      mod === 'presencial' && campo('Onde você atende (opcional)', { id: 'mLocais', type: 'text', maxlength: '160', placeholder: 'Ex.: Academia Flex, Clube Alphaville e condomínios', value: s.locais || '', oninput: (e) => { s.locais = e.target.value; } }),
+      GRUPOS_DA_MODALIDADE[mod].map((g) => linhasDePreco(s, g)),
+      el('p', { class: 'pequeno suave' }, 'Linhas sem valor não entram na proposta.'),
+      campoLinhas('mIncluso' + mod, 'O que está incluso', s.incluso, (v) => { s.incluso = v; }, 'Um item por linha. Aparece com um ✓ na proposta.')
+    );
+  };
+
+  function ler() {
+    const cref = m.cref.trim();
+    if (cref.length < 3) return { erro: 'Informe o seu CREF.' };
+    if (!m.whatsapp.trim()) return { erro: 'Informe o WhatsApp para contato.' };
+    if (!c.formas.length) return { erro: 'Escolha ao menos uma forma de pagamento.' };
+    const saida = JSON.parse(JSON.stringify(m));
+    for (const mod of ['presencial', 'online']) {
+      const linhas = saida[mod].precos.filter((x) => x.valor || x.descricao.trim());
+      const semDescricao = linhas.find((x) => x.valor && !x.descricao.trim());
+      if (semDescricao) return { erro: `Escreva a descrição do valor de ${reais(semDescricao.valor)}.` };
+      saida[mod].precos = linhas.filter((x) => x.valor);
+    }
+    const precisa = folha.depois?.rascunho?.modalidade;
+    if (precisa && !saida[precisa].precos.length) return { erro: `Informe ao menos um valor ${precisa === 'online' ? 'da consultoria online' : 'do presencial'}.` };
+    return { modelo: saida };
+  }
+
+  return [
+    el('h2', {}, 'Modelo da proposta'),
+    el('p', { class: 'suave' }, folha.depois ? 'Antes da primeira proposta, preencha seus dados uma vez. Depois, cada proposta leva poucos segundos.' : 'Usado em todas as propostas. Propostas já enviadas não mudam.'),
+    erro && el('p', { class: 'erro', role: 'alert' }, erro),
+    el('form', {
+      class: 'coluna', style: 'gap: 14px',
+      onsubmit: async (e) => {
+        e.preventDefault();
+        const r = ler();
+        if (r.erro) return faltando.mostrar(r.erro);
+        erro = '';
+        try {
+          await api('conta/proposta', 'PUT', r.modelo);
+          await carregar();
+          folha = folha.depois || null;
+        } catch (err) {
+          erro = err.message;
+        }
+        desenhar();
+        if (erro) document.querySelector('.folha')?.scrollTo({ top: 0, behavior: 'smooth' });
+      },
+    },
+      el('div', { class: 'cartao' },
+        el('h3', {}, 'Sobre você'),
+        el('p', { class: 'pequeno suave' }, `Aparece como ${P()}, ${TITULO_PROFISSIONAL}. O nome muda na aba Conta.`),
+        el('div', { class: 'dupla' },
+          campo('CREF', { id: 'mCref', type: 'text', required: true, maxlength: '30', autocapitalize: 'characters', placeholder: '000000-G/GO', value: m.cref, oninput: (e) => { m.cref = e.target.value; } }),
+          campo('Atua desde', { id: 'mDesde', type: 'number', inputmode: 'numeric', min: '1960', max: String(new Date().getFullYear()), placeholder: 'Ano', value: m.desde || '', oninput: (e) => { m.desde = e.target.value ? Number(e.target.value) : null; } })
+        ),
+        el('p', { class: 'pequeno suave', style: 'margin-top: -6px' }, 'Com o ano, a proposta mostra seus anos de experiência sempre atualizados.'),
+        campo('WhatsApp para contato', { id: 'mWhats', type: 'tel', required: true, placeholder: '(62) 900000000', value: m.whatsapp, oninput: (e) => { e.target.value = formatarWhats(e.target.value); m.whatsapp = e.target.value; } }),
+        campo('E-mail para contato (opcional)', { id: 'mEmail', type: 'email', autocapitalize: 'none', value: m.email || '', oninput: (e) => { m.email = e.target.value; } }),
+        campoLinhas('mFormacao', 'Formação e experiência', m.formacao, (v) => { m.formacao = v; }, 'Um item por linha, como no seu currículo.',
+          'Graduação em Educação Física\nPós-graduação em Fisiologia do Exercício\nCrossFit Level 1 Trainer'),
+        campo('CPF ou CNPJ (opcional)', { id: 'mDoc', type: 'text', inputmode: 'numeric', maxlength: '20', value: m.documento || '', oninput: (e) => { m.documento = e.target.value; } }, 'input', 'Se preencher, aparece na proposta para identificar você.')
+      ),
+      temPresencial && secaoModalidade('presencial'),
+      atende.has('online') && secaoModalidade('online'),
+      el('div', { class: 'cartao' },
+        el('h3', {}, 'Pagamento e condições'),
+        el('div', { class: 'campo' }, el('span', { class: 'rotulo-campo' }, 'Formas de pagamento'), formas),
+        temPresencial && el('div', { class: 'dupla' }, num('antecedencia', 'Aviso para remarcar', 'horas'), num('reposicoes', 'Reposições por mês', 'aulas')),
+        el('div', { class: 'dupla' }, num('atraso', 'Suspende após', 'dias'), num('pausa', 'Pausa por ano', 'dias')),
+        el('div', { class: 'dupla' }, num('avisoPrevio', 'Aviso para encerrar', 'dias'), num('validade', 'Validade da proposta', 'dias')),
+        el('p', { class: 'pequeno suave' }, 'O texto das condições sai pronto destes números, curto e sem multa. ' +
+          (atende.has('online') ? 'No online, entra também o prazo legal de 7 dias para desistir.' : '')),
+        el('details', {
+          ontoggle: (e) => {
+            if (!e.target.open) return;
+            const mod = temPresencial ? 'presencial' : 'online';
+            const lista = e.target.querySelector('.previa-condicoes');
+            const cond = Object.fromEntries(Object.entries(LIMITES).map(([k, [, , padrao]]) => [k, c[k] === '' || c[k] == null ? padrao : c[k]]));
+            lista.replaceChildren(...textosCondicoes(mod, { ...cond, formas: c.formas.length ? c.formas : ['pix'] }, null)
+              .map((x) => el('p', { class: 'pequeno' }, el('strong', {}, x.titulo + '. '), x.texto)));
+          },
+        },
+          el('summary', { class: 'pequeno', style: 'cursor: pointer; font-weight: 600' }, 'Ver o texto das condições'),
+          el('div', { class: 'coluna previa-condicoes', style: 'gap: 8px; margin-top: 10px' })
+        )
+      ),
+      faltando,
+      el('button', { class: 'botao', type: 'submit' }, folha.depois ? 'Salvar e continuar' : 'Salvar modelo')
+    ),
+    el('button', { class: 'link', onclick: fecharFolha }, 'Fechar'),
+  ];
+}
+
+function folhaNovaProposta() {
+  const r = folha.rascunho;
+  const a = r.alunoId ? dados.alunos.find((x) => x.id === r.alunoId) : null;
+  const modelo = modeloAtual();
+  const opcoesModalidade = modalidadesDaProposta(a);
+  const precos = modelo?.[r.modalidade]?.precos || [];
+  const faltando = avisoNoFormulario();
+  const dia = seletorDia('npDia', r.diaVenc);
+  dia.required = false;
+  dia.addEventListener('change', () => { r.diaVenc = Number(dia.value) || null; });
+  const nomeInput = !a && el('input', { id: 'npNome', type: 'text', required: true, autocomplete: 'off', value: r.nome, oninput: (e) => { r.nome = e.target.value; } });
+  const whatsInput = !a && mascararWhats(el('input', { id: 'npWhats', type: 'tel', autocomplete: 'off', placeholder: '(62) 900000000', value: r.whatsapp, oninput: (e) => { r.whatsapp = e.target.value; } }));
+  const rotulo = (texto, no, dica) => el('div', { class: 'campo' }, el('label', { for: no.id }, texto), no, dica && el('p', { class: 'pequeno suave' }, dica));
+  const textoPreco = (x) => `${x.descricao} · ${reais(x.valor)}${GRUPOS[x.grupo].unidade}`;
+
+  return [
+    el('h2', {}, 'Nova proposta'),
+    erro && el('p', { class: 'erro', role: 'alert' }, erro),
+    el('form', {
+      class: 'coluna', style: 'gap: 14px',
+      onsubmit: async (e) => {
+        e.preventDefault();
+        if (!a && r.nome.trim().length < 2) return faltando.mostrar('Escreva o nome de quem vai receber.');
+        if (!precos.length) return faltando.mostrar('Cadastre ao menos um valor desta modalidade no modelo.');
+        erro = '';
+        try {
+          const criada = await api('propostas', 'POST', {
+            alunoId: r.alunoId, nome: r.nome, whatsapp: r.whatsapp || null, modalidade: r.modalidade,
+            destaque: r.destaque, diaVenc: r.diaVenc, observacao: r.observacao,
+          });
+          await carregar();
+          folha = { tipo: 'proposta', id: null, proposta: criada.id, recemCriada: true };
+        } catch (err) {
+          erro = err.message;
+        }
+        desenhar();
+      },
+    },
+      a
+        ? el('div', { class: 'cartao', style: 'padding: 14px 16px; gap: 2px' }, el('p', { class: 'pequeno suave' }, 'Para'), el('h3', {}, a.nome))
+        : el('div', { class: 'coluna', style: 'gap: 14px' },
+          rotulo('Nome de quem vai receber', nomeInput),
+          rotulo('WhatsApp (opcional)', whatsInput, 'Com o número, a proposta já abre na conversa certa.')),
+      opcoesModalidade.length > 1 && el('div', { class: 'pergunta', role: 'group' },
+        el('p', { class: 'pergunta-titulo' }, 'Modalidade'),
+        el('div', { class: 'opcoes' }, opcoesModalidade.map((mod) => el('button', {
+          type: 'button', class: 'opcao', 'aria-pressed': String(r.modalidade === mod),
+          onclick: () => { r.modalidade = mod; r.destaque = null; desenhar(); },
+        }, ROTULO_MODALIDADE[mod])))
+      ),
+      precos.length
+        ? el('div', { class: 'pergunta', role: 'group' },
+          el('p', { class: 'pergunta-titulo' }, 'Destacar um plano? (opcional)'),
+          el('p', { class: 'pequeno suave', style: 'margin-top: -6px' }, 'A tabela inteira vai na proposta. O destacado aparece como sugestão para o aluno.'),
+          el('div', { class: 'opcoes lista' },
+            [[null, 'Sem destaque'], ...precos.map((x, i) => [i, textoPreco(x)])].map(([valor, texto]) => el('button', {
+              type: 'button', class: 'opcao', 'aria-pressed': String(r.destaque === valor),
+              onclick: (e) => {
+                r.destaque = valor;
+                e.currentTarget.parentElement.querySelectorAll('.opcao').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget)));
+              },
+            }, texto)))
+        )
+        : el('div', { class: 'cartao' },
+          el('p', { class: 'pequeno' }, `Você ainda não cadastrou valores ${r.modalidade === 'online' ? 'da consultoria online' : 'do presencial'}.`),
+          el('button', { type: 'button', class: 'botao claro menor', onclick: () => abrirModeloProposta(folha, r.modalidade) }, 'Completar o modelo')
+        ),
+      el('details', { class: 'cartao', style: 'gap: 0', open: !!(r.observacao || (r.diaVenc && !a)) },
+        el('summary', { style: 'cursor: pointer; font-weight: 600' }, 'Vencimento e observação (opcional)'),
+        el('div', { class: 'coluna', style: 'margin-top: 12px' },
+          rotulo('Dia do vencimento', dia, a?.diaVenc ? 'Já veio do cadastro do aluno.' : 'Sem o dia, a proposta diz "no dia combinado".'),
+          el('div', { class: 'campo' },
+            el('label', { for: 'npObs' }, 'Observação'),
+            el('textarea', { id: 'npObs', rows: '3', maxlength: '400', style: 'min-height: 80px', placeholder: 'Ex.: primeira avaliação física por minha conta.', value: r.observacao, oninput: (e) => { r.observacao = e.target.value; } })
+          )
+        )
+      ),
+      faltando,
+      el('button', { class: 'botao', type: 'submit', disabled: !precos.length }, 'Criar proposta'),
+      el('p', { class: 'pequeno suave centro' }, `Vale por ${modelo?.condicoes?.validade || 7} dias. Valores e condições vêm do seu modelo. `,
+        el('button', { type: 'button', class: 'link pequeno', style: 'min-height: 0', onclick: () => abrirModeloProposta(folha) }, 'Editar modelo'))
+    ),
+    el('button', { class: 'link', onclick: () => (r.alunoId ? abrirAluno({ id: r.alunoId }) : fecharFolha()) }, r.alunoId ? 'Voltar' : 'Fechar'),
+  ];
+}
+
+const dataHoraBR = (iso) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).replace(',', ' às');
+
+function textoEnvioProposta(x) {
+  const tipo = x.modalidade === 'online' ? 'consultoria online' : 'personal trainer';
+  return `Oi, ${primeiro(x.nome)}! Preparei a sua proposta de ${tipo}, com os valores e as condições. Se estiver tudo certo, é só aceitar por este link: ${linkProposta(x)}`;
+}
+
+function folhaProposta() {
+  const x = (dados.propostas || []).find((p) => p.id === folha.proposta);
+  if (!x) return [el('p', { class: 'suave' }, 'Proposta não encontrada.'), el('button', { class: 'link', onclick: fecharFolha }, 'Fechar')];
+  const [classe, rotulo] = SITUACAO_PROPOSTA[x.situacao];
+  const aluno = alunoDaProposta(x);
+  const copiarBotao = el('button', {
+    class: 'botao claro menor',
+    onclick: async () => { copiarBotao.textContent = (await copiar(linkProposta(x))) ? 'Link copiado' : 'Não deu para copiar'; },
+  }, 'Copiar link');
+  const enviar = el('a', {
+    class: 'botao' + (x.aceite ? ' claro menor' : ''),
+    href: `https://wa.me/${x.whatsapp || ''}?text=${encodeURIComponent(textoEnvioProposta(x))}`,
+    target: '_blank', rel: 'noopener',
+  }, x.aceite ? 'Reenviar o link' : 'Enviar pelo WhatsApp');
+  const formatarCpfPainel = (c) => String(c || '').replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+  return [
+    el('div', { class: 'linha entre topo' },
+      el('div', {},
+        el('h2', {}, 'Proposta para ' + x.nome),
+        el('p', { class: 'pequeno suave' }, `${ROTULO_MODALIDADE[x.modalidade]} · criada em ${dataBR(x.criadaEm.slice(0, 10))}${x.aceite ? '' : ` · válida até ${dataBR(x.validaAte)}`}`)
+      ),
+      el('span', { class: 'chip ' + classe }, rotulo)
+    ),
+    erro && el('p', { class: 'erro', role: 'alert' }, erro),
+    folha.recemCriada && !x.aceite && el('p', { class: 'aviso' }, 'Proposta pronta. Agora é só enviar.'),
+    x.plano && el('p', { class: 'pequeno' }, el('span', { class: 'suave' }, 'Plano em destaque: '), `${x.plano.descricao} · ${reais(x.plano.valor)}${x.plano.mensal ? '/mês' : ''}`),
+    x.aceite && el('div', { class: 'cartao', style: 'border: 1.5px solid var(--marca); background: linear-gradient(160deg, var(--superficie) 40%, var(--marca-suave))' },
+      el('div', { class: 'linha', style: 'gap: 8px' }, icone('check', { tamanho: 20, cor: '#00796A', traco: 3 }), el('h3', {}, 'Aceita')),
+      el('p', { class: 'pequeno' }, `Em ${dataHoraBR(x.aceite.em)}, por ${x.aceite.nome}, CPF ${formatarCpfPainel(x.aceite.cpf)}.`),
+      el('p', { class: 'pequeno suave' }, x.aceite.imagem ? 'Autorizou o uso de imagem.' : 'Não autorizou o uso de imagem.'),
+      aluno
+        ? el('button', { class: 'botao claro menor', onclick: () => (aluno.status === 'novo' ? (folha = null, trocarAba('novos')) : abrirAluno(aluno)) },
+          aluno.status === 'novo' ? 'Confirmar o cadastro na aba Novos' : 'Abrir ficha do aluno')
+        : el('button', {
+          class: 'botao menor',
+          onclick: () => {
+            erro = '';
+            folha = {
+              tipo: 'form', id: null, modalidade: x.modalidade,
+              previa: { nome: x.aceite.nome, whatsapp: x.whatsapp, valor: x.plano?.mensal ? x.plano.valor : null, diaVenc: x.dia, propostaId: x.id },
+            };
+            desenhar();
+          },
+        }, 'Cadastrar como aluno')
+    ),
+    !x.aceite && x.situacao === 'vista' && el('p', { class: 'pequeno suave' }, `${primeiro(x.nome)} abriu a proposta em ${dataHoraBR(x.vistaEm)}.`),
+    x.situacao === 'vencida'
+      ? el('div', { class: 'coluna' },
+        el('p', { class: 'pequeno suave' }, `Venceu em ${dataBR(x.validaAte)} sem aceite.`),
+        el('button', { class: 'botao', onclick: () => abrirNovaProposta(aluno, { nome: x.nome, whatsapp: x.whatsapp, modalidade: x.modalidade, dia: x.dia }) }, 'Enviar uma nova'))
+      : enviar,
+    el('div', { class: 'dupla' },
+      copiarBotao,
+      el('a', { class: 'botao claro menor', href: linkProposta(x), target: '_blank', rel: 'noopener' }, 'Ver proposta')
+    ),
+    el('div', { class: 'linha entre' },
+      el('button', {
+        class: 'link',
+        onclick: () => {
+          const aviso = x.aceite ? `Apagar a proposta de ${x.nome}? O registro do aceite também será apagado.` : `Apagar a proposta de ${x.nome}? O link deixa de funcionar.`;
+          if (confirm(aviso)) agirNaFolha(async () => { await api('propostas/' + x.id, 'DELETE'); folha = null; });
+        },
+      }, 'Apagar'),
+      el('button', { class: 'link', onclick: fecharFolha }, 'Fechar')
+    ),
+  ];
+}
+
+// Cartão da aba Novos: nova proposta e as últimas enviadas.
+function cartaoPropostas() {
+  const lista = dados.propostas || [];
+  const visiveis = propostasAbertas ? lista : lista.slice(0, 4);
+  return el('div', { class: 'cartao' },
+    el('div', { class: 'linha entre' },
+      el('h3', {}, 'Propostas'),
+      el('button', { class: 'botao menor', style: 'width: auto; padding: 0 18px', onclick: () => abrirNovaProposta() }, 'Nova proposta')
+    ),
+    el('p', { class: 'pequeno suave' }, modeloAtual()
+      ? 'Valores, condições e aceite com CPF em um link. Você acompanha aqui quem abriu e quem aceitou.'
+      : 'Mande seus valores e condições em um link profissional. O aluno aceita pelo celular, com nome e CPF. Você preenche seus dados uma vez só.'),
+    visiveis.map((x) => {
+      const [classe, rotulo] = SITUACAO_PROPOSTA[x.situacao];
+      return el('button', { class: 'linha entre item-lista', onclick: () => abrirProposta(x) },
+        el('div', { class: 'cresce', style: 'text-align: left' },
+          el('p', { style: 'font-weight: 600' }, x.nome),
+          el('p', { class: 'pequeno suave' }, `${ROTULO_MODALIDADE[x.modalidade]} · ${dataBR(x.criadaEm.slice(0, 10)).slice(0, 5)}`)
+        ),
+        el('span', { class: 'chip ' + classe }, rotulo)
+      );
+    }),
+    lista.length > 4 && el('button', { class: 'link pequeno', style: 'align-self: flex-start', onclick: () => { propostasAbertas = !propostasAbertas; desenhar(); } },
+      propostasAbertas ? 'Mostrar menos' : `Ver todas (${lista.length})`),
+    modeloAtual() && el('button', { class: 'link pequeno', style: 'align-self: flex-start', onclick: () => abrirModeloProposta() }, 'Editar modelo da proposta')
+  );
 }
 
 // ---------- Agenda ----------
@@ -1872,6 +2261,7 @@ function abaNovos() {
       copiarBotao,
       el('a', { class: 'botao claro menor', href: 'https://wa.me/?text=' + encodeURIComponent(convite), target: '_blank', rel: 'noopener' }, 'Enviar pelo WhatsApp')
     ),
+    cartaoPropostas(),
     el('div', { class: 'cartao' },
       el('h3', {}, 'Ficha de anamnese no cadastro'),
       el('p', { class: 'pequeno suave' }, dados.personal.anamneseAtiva
@@ -1894,13 +2284,16 @@ function abaNovos() {
         a.mesesPausa ? `${meses(a.mesesPausa)} de pausa` : null,
       ].filter(Boolean).join(', com ');
       // O dia de vencimento já vem com o que o aluno escolheu no cadastro, se escolheu.
-      const cobranca = camposCobranca('n' + a.id, { diaVenc: a.diaVenc }, { novo: true });
+      // Com proposta aceita, a mensalidade e o dia já vêm do plano em destaque.
+      const prop = propostaDoAluno(a);
+      const cobranca = camposCobranca('n' + a.id, { diaVenc: a.diaVenc || prop?.dia || null, valor: prop?.plano?.mensal ? prop.plano.valor : null }, { novo: true });
       const faltando = avisoNoFormulario();
       return el('div', { class: 'cartao' },
         el('div', {}, el('h3', {}, a.nome), el('p', { class: 'pequeno suave' }, `Cadastrou-se pelo seu link.${detalhes ? ` ${detalhes}.` : ''}${a.diaVenc ? ` Prefere pagar todo dia ${a.diaVenc}.` : ''} WhatsApp ${whatsLocal(a.whatsapp)}.`)),
         el('div', { class: 'linha', style: 'gap: 6px; flex-wrap: wrap' },
           separarModalidades() && el('span', { class: 'chip neutro' }, ROTULO_MODALIDADE[a.modalidade]),
-          a.jaTreina != null && el('span', { class: 'chip ' + (a.jaTreina ? 'neutro' : 'lima') }, a.jaTreina ? 'Já treina com você' : 'Aluno novo')
+          a.jaTreina != null && el('span', { class: 'chip ' + (a.jaTreina ? 'neutro' : 'lima') }, a.jaTreina ? 'Já treina com você' : 'Aluno novo'),
+          prop && el('button', { class: 'chip lima', style: 'cursor: pointer; font: inherit; font-size: 12px; font-weight: 600', onclick: () => abrirProposta(prop) }, 'Aceitou a proposta')
         ),
         dados.agenda && a.modalidade === 'presencial' && el('div', { class: 'linha entre', style: 'gap: 10px' },
           el('p', { class: 'pequeno linha cresce', style: 'gap: 6px; font-weight: 600' }, icone('relogio', { tamanho: 16 }),
@@ -2102,6 +2495,13 @@ function abaConta() {
       botao
     ),
     el('div', { class: 'cartao' },
+      el('h3', {}, 'Modelo da proposta'),
+      el('p', { class: 'pequeno suave' }, p.proposta
+        ? `CREF ${p.proposta.cref}. Seus valores e condições, usados em todas as propostas.`
+        : 'Seus dados profissionais, valores e condições, preenchidos uma vez para enviar propostas aos alunos.'),
+      el('button', { class: 'botao claro menor', onclick: () => abrirModeloProposta() }, p.proposta ? 'Editar modelo' : 'Preencher modelo')
+    ),
+    el('div', { class: 'cartao' },
       el('h3', {}, 'Seu plano'),
       el('p', { class: 'pequeno suave' }, textoSituacao(p.assinatura)),
       p.assinatura.situacao !== 'cortesia' && el('button', { class: 'botao claro menor', onclick: abrirPlanos }, p.assinatura.situacao === 'teste' ? 'Ver planos' : 'Renovar ou trocar de plano')
@@ -2194,7 +2594,8 @@ function desenhar() {
   if (soOnline && aba === 'agenda') aba = 'inicio';
   const abas = [['inicio', 'Início'], ['alunos', 'Alunos'], ...(soOnline ? [] : [['agenda', 'Agenda']]), ['novos', novos ? `Novos (${novos})` : 'Novos'], ['arte', 'Conquista'], ['conta', 'Conta']];
   const conteudo = { inicio: abaInicio, alunos: abaAlunos, agenda: abaAgenda, novos: abaNovos, arte: abaArte, conta: abaConta }[aba];
-  const folhas = { fila: folhaFila, aluno: folhaAluno, pagar: folhaPagar, form: folhaFormulario, pacote: folhaPacote, aula: folhaAula, planos: folhaPlanos, agenda: folhaConfigAgenda, horarios: folhaHorarios };
+  const folhas = { fila: folhaFila, aluno: folhaAluno, pagar: folhaPagar, form: folhaFormulario, pacote: folhaPacote, aula: folhaAula, planos: folhaPlanos, agenda: folhaConfigAgenda, horarios: folhaHorarios,
+    modeloProposta: folhaModeloProposta, novaProposta: folhaNovaProposta, proposta: folhaProposta };
   // Mantém a rolagem da janela quando ela é redesenhada com o mesmo conteúdo.
   const rolagem = folha && folha.tipo === tipoAnterior ? document.querySelector('.folha')?.scrollTop || 0 : 0;
   tipoAnterior = folha?.tipo || null;

@@ -1,5 +1,5 @@
 // Tela de convite: o aluno se cadastra pelo link do personal (/c/<link>).
-import { api, el, campo, montar, mascararWhats } from './comum.js';
+import { api, el, campo, montar, mascararWhats, formatarWhats } from './comum.js';
 import { DIAS, ORDEM_DIAS, rotuloHora, chaveHorario, resumoHorarios } from './agenda.js';
 
 const slug = decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
@@ -8,6 +8,7 @@ let temPausa = false;
 let mesesParado = 1;
 let enviando = false;
 let erro = '';
+let propostaOrigem = null; // código da proposta aceita que trouxe o aluno até aqui
 
 // Depois dos dados básicos: os horários de treino (obrigatórios quando o personal tem agenda) e a anamnese em etapas.
 // A lista de perguntas e os horários vêm da API.
@@ -77,6 +78,7 @@ async function enviar() {
       mesesPausa: basicos.desde && temPausa ? mesesParado : 0,
       diaVenc: basicos.dia ? Number(basicos.dia) : null,
       aceite: true,
+      proposta: propostaOrigem || undefined,
       anamnese: roteiro.length ? { respostas, detalhes, pularSaude, consentimentoSaude } : undefined,
       tipo: tipoAluno,
       modalidade: modalidadeFinal(),
@@ -428,7 +430,16 @@ try {
   modalidadesPersonal = dadosConvite.modalidades || 'presencial';
   montarPassos();
   document.title = 'Convite de ' + personal.nome + ' | Renova.AI';
-  desenhar();
+  // Vindo de uma proposta aceita: nome, WhatsApp, modalidade e dia já preenchidos, e o aluno é novo.
+  const q = new URLSearchParams(location.search);
+  if (q.get('proposta')) {
+    propostaOrigem = q.get('proposta');
+    tipoAluno = 'novo';
+    if (modalidadesPersonal === 'ambos' && ['presencial', 'online'].includes(q.get('mod'))) modalidadeAluno = q.get('mod');
+    montarPassos();
+    const dia = Number(q.get('dia'));
+    desenhar({ nome: q.get('nome') || '', whats: q.get('whats') ? formatarWhats(q.get('whats')) : '', desde: '', dia: dia >= 1 && dia <= 31 ? String(dia) : '' });
+  } else desenhar();
 } catch (e) {
   if (e) montar(el('h1', {}, 'Convite não encontrado'), el('p', { class: 'suave' }, e.message));
 }

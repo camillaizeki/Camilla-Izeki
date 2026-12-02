@@ -56,6 +56,7 @@ http
       let arquivo = url.pathname;
       if (arquivo.startsWith('/c/')) arquivo = '/convite.html';
       else if (arquivo.startsWith('/a/')) arquivo = '/aluno.html';
+      else if (arquivo.startsWith('/p/')) arquivo = '/proposta.html';
       else if (arquivo === '/') arquivo = '/index.html';
       else if (!arquivo.includes('.')) arquivo += '.html';
       const dados = await readFile(new URL('../public' + arquivo, import.meta.url));
