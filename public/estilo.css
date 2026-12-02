@@ -441,3 +441,7 @@ body.admin #app { max-width: 980px; }
 .vagos-horas .chip { cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 30px; }
 .vagos-horas .chip::before { display: none; }
 button.numero > span { display: block; }
+
+/* Três opções lado a lado (presencial, online, os dois) */
+.opcoes.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.opcoes.tres .opcao { padding-left: 6px; padding-right: 6px; }
