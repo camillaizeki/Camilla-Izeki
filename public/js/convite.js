@@ -14,6 +14,10 @@ let erro = '';
 let roteiro = [];
 let agenda = null; // { duracao, livres: [{ dia, hora }], grade: [{ dia, hora }] }
 let tipoAluno = null; // 'novo' (escolhe entre os livres) ou 'ja_treina' (marca os horários em que já treina)
+// Presencial ou online. O aluno só escolhe quando o personal atende dos dois jeitos; online não tem horário.
+let modalidadesPersonal = 'presencial';
+let modalidadeAluno = null;
+const modalidadeFinal = () => (modalidadesPersonal === 'ambos' ? modalidadeAluno : modalidadesPersonal);
 let passos = []; // 'horarios' e/ou o índice de cada bloco da anamnese
 const escolhidos = new Set(); // horários escolhidos ("dia-hora")
 let etapa = 0; // 0 = dados básicos; 1..n = posição em "passos"
@@ -29,7 +33,8 @@ const deChave = (k) => { const [dia, hora] = k.split('-'); return { dia: Number(
 const MAX_HORARIOS = 7;
 
 function montarPassos() {
-  passos = [...(agenda?.grade?.length ? ['horarios'] : []), ...roteiro.map((_, i) => i)];
+  const temHorario = agenda?.grade?.length && modalidadeFinal() !== 'online';
+  passos = [...(temHorario ? ['horarios'] : []), ...roteiro.map((_, i) => i)];
 }
 
 function foto() {
@@ -42,6 +47,12 @@ function continuar(evento) {
   evento.preventDefault();
   const f = evento.target;
   basicos = { nome: f.nome.value, whats: f.whats.value, desde: tipoAluno === 'ja_treina' ? f.desde.value : '', dia: f.dia.value };
+  if (modalidadesPersonal === 'ambos' && !modalidadeAluno) {
+    erro = 'Conte se o seu treino é presencial ou online.';
+    desenhar(basicos);
+    document.querySelector('.erro')?.scrollIntoView({ block: 'center' });
+    return;
+  }
   if (!tipoAluno) {
     erro = `Conte se você é aluno novo ou se já treina com ${P()}.`;
     desenhar(basicos);
@@ -49,6 +60,7 @@ function continuar(evento) {
     return;
   }
   erro = '';
+  montarPassos();
   irPara(passos.length ? 1 : 'enviar');
 }
 
@@ -67,7 +79,8 @@ async function enviar() {
       aceite: true,
       anamnese: roteiro.length ? { respostas, detalhes, pularSaude, consentimentoSaude } : undefined,
       tipo: tipoAluno,
-      horarios: [...escolhidos].map(deChave),
+      modalidade: modalidadeFinal(),
+      horarios: modalidadeFinal() === 'online' ? [] : [...escolhidos].map(deChave),
     });
     location.href = '/a/' + token + '?novo=1';
   } catch (e) {
@@ -340,6 +353,23 @@ function desenhar(anterior) {
   );
   campoDesde.hidden = tipoAluno !== 'ja_treina';
   pausaCampo.hidden = tipoAluno !== 'ja_treina' || !valores.desde;
+  const perguntaModalidade = modalidadesPersonal === 'ambos' && el('div', { class: 'pergunta', role: 'group' },
+    el('p', { class: 'pergunta-titulo' }, `Seu treino com ${personal.nome} é:`),
+    el('div', { class: 'opcoes' },
+      [['presencial', 'Presencial'], ['online', 'Online']].map(([valor, texto]) => el('button', {
+        type: 'button', class: 'opcao', 'aria-pressed': String(modalidadeAluno === valor),
+        onclick: (e) => {
+          modalidadeAluno = valor;
+          if (valor === 'online') escolhidos.clear();
+          montarPassos();
+          document.querySelector('form .erro')?.remove();
+          e.currentTarget.parentElement.querySelectorAll('.opcao').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget)));
+          const rotulo = document.getElementById('etapa0');
+          if (rotulo) rotulo.textContent = passos.length ? `Etapa 1 de ${passos.length + 1}` : '';
+        },
+      }, texto))
+    )
+  );
 
   queueMicrotask(() => {
     const campoWhats = document.getElementById('whats');
@@ -351,10 +381,11 @@ function desenhar(anterior) {
       el('h1', { style: 'font-size: 32px' }, personal.nome + ' te convidou'),
       el('p', { class: 'suave' }, 'Acompanhe sua jornada de treino e desbloqueie cada mês em um toque.')
     ),
-    passos.length > 0 && el('p', { class: 'pequeno suave' }, `Etapa 1 de ${passos.length + 1}`),
+    el('p', { class: 'pequeno suave', id: 'etapa0' }, passos.length ? `Etapa 1 de ${passos.length + 1}` : ''),
     el('form', { class: 'coluna cresce', style: 'gap: 14px', onsubmit: continuar },
       campo('Seu nome', { id: 'nome', name: 'nome', type: 'text', required: true, autocomplete: 'name', value: valores.nome }),
       campo('Seu WhatsApp', { id: 'whats', name: 'whats', type: 'tel', required: true, autocomplete: 'tel', placeholder: '(62) 900000000', value: valores.whats }),
+      perguntaModalidade,
       perguntaTipo,
       campoDesde,
       pausaCampo,
@@ -394,6 +425,7 @@ try {
   }
   roteiro = dadosConvite.anamnese || [];
   agenda = dadosConvite.agenda || null;
+  modalidadesPersonal = dadosConvite.modalidades || 'presencial';
   montarPassos();
   document.title = 'Convite de ' + personal.nome + ' | Renova.AI';
   desenhar();

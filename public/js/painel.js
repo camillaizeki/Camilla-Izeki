@@ -11,6 +11,7 @@ let aba = 'inicio';
 let mesVisto = null; // mês mostrado no dashboard (posição em dados.financeiro.meses)
 let filtro = 'todos';
 let busca = '';
+let modalidadeVista = 'todas'; // filtro da lista de alunos: todas, presencial ou online
 let desfazer = null; // último pagamento marcado, para poder desfazer
 let erro = '';
 let modoConta = 'entrar';
@@ -258,8 +259,9 @@ const variacao = (agora, antes) => {
   return `${sinal}${reais(Math.abs(dif))}${pct}`;
 };
 
-function irParaAlunos(novoFiltro) {
+function irParaAlunos(novoFiltro, modalidade = 'todas') {
   filtro = novoFiltro;
+  modalidadeVista = modalidade;
   busca = '';
   trocarAba('alunos');
 }
@@ -267,7 +269,7 @@ function irParaAlunos(novoFiltro) {
 // Atalho da tela Início para a agenda: quantos horários estão vagos agora.
 function cartaoVagos() {
   const ag = dados.agenda;
-  if (!ag && dados.personal.usaAgenda === false) return null; // "Não uso agenda"
+  if (!ag && (dados.personal.usaAgenda === false || dados.personal.modalidades === 'online')) return null; // "Não uso agenda" ou só online
   if (!ag) {
     return el('button', { class: 'numero', onclick: () => trocarAba('agenda') },
       el('span', { class: 'pequeno suave' }, 'Horários vagos'),
@@ -281,6 +283,28 @@ function cartaoVagos() {
     (ag.semHorario.length > 0 || ag.conflitos.length > 0) && el('span', { class: 'pequeno', style: 'color: var(--coral-texto); font-weight: 600' },
       [ag.semHorario.length ? `${ag.semHorario.length} ${ag.semHorario.length === 1 ? 'aluno sem horário' : 'alunos sem horário'}` : null,
         ag.conflitos.length ? `${ag.conflitos.length} ${ag.conflitos.length === 1 ? 'horário com mais alunos que vagas' : 'horários com mais alunos que vagas'}` : null].filter(Boolean).join(' · '))
+  );
+}
+
+// Presencial x online no mês visto: quanto entrou de cada um e quantos alunos ativos.
+function cartaoPorModalidade(pm, i, ehAtual) {
+  const linha = (mod) => {
+    const g = pm[mod];
+    const m = g.meses[i] || {};
+    return el('button', {
+      class: 'numero', type: 'button',
+      onclick: () => irParaAlunos('todos', mod),
+    },
+      el('span', { class: 'pequeno suave' }, ROTULO_MODALIDADE[mod]),
+      el('strong', {}, reais(m.futuro ? m.previsto || 0 : m.recebido || 0)),
+      el('span', { class: 'pequeno suave' }, ehAtual
+        ? `${g.ativos} ${g.ativos === 1 ? 'ativo' : 'ativos'}${g.inadimplentes ? ` · ${g.inadimplentes} em atraso` : ''}`
+        : `de ${reais(m.previsto || 0)} previstos`)
+    );
+  };
+  return el('div', {},
+    el('p', { class: 'pequeno suave', style: 'margin: 0 0 6px' }, 'Recebido por modalidade'),
+    el('div', { class: 'dupla' }, linha('presencial'), linha('online'))
   );
 }
 
@@ -315,6 +339,7 @@ function abaInicio() {
   }
 
   return [
+    !dados.personal.modalidadesDecidida && ehAtual && cartaoModalidades(),
     !dados.personal.pixChave && el('p', { class: 'aviso' }, 'Cadastre sua chave Pix na aba Conta para os alunos conseguirem pagar pelo link.'),
     ehAtual && (f.alunos.inadimplentes > 0 || vencemHoje > 0 || avisaram > 0) && el('div', { class: 'cartao' },
       el('h3', {}, 'Verificar hoje'),
@@ -361,6 +386,7 @@ function abaInicio() {
           ]
         : el('p', { class: 'suave' }, 'Nenhuma mensalidade neste mês.')
     ),
+    f.porModalidade && cartaoPorModalidade(f.porModalidade, mesVisto, ehAtual),
     ehAtual && el('div', { class: 'dupla' },
       bloco('A vencer', reais(f.aVencer), () => irParaAlunos('pendente')),
       bloco('Em atraso', reais(f.emAtraso), () => irParaAlunos('atrasado'))
@@ -477,9 +503,9 @@ function cartaoAluno(a) {
     el('div', { class: 'linha entre topo' },
       el('div', {},
         el('h3', {}, a.nome),
-        el('p', { class: 'pequeno suave' }, a.modo === 'pacote'
+        el('p', { class: 'pequeno suave' }, (separarModalidades() ? ROTULO_MODALIDADE[a.modalidade] + ' · ' : '') + (a.modo === 'pacote'
           ? `Pacote de ${aulasTxt(a.pacoteAulas)} · ${reais(a.valor)}`
-          : a.valor ? `${reais(a.valor)} · vence dia ${a.diaVenc}` : 'Sem mensalidade definida')
+          : a.valor ? `${reais(a.valor)} · vence dia ${a.diaVenc}` : 'Sem mensalidade definida'))
       ),
       el('span', { class: 'chip ' + classe }, rotulo)
     ),
@@ -578,11 +604,41 @@ async function abrirLeitor() {
   }
 }
 
+// ---------- Presencial e online ----------
+// Aluno online não tem horário de treino com o personal: fica fora da agenda. O resto vale igual.
+const ROTULO_MODALIDADE = { presencial: 'Presencial', online: 'Online' };
+const atendeOsDois = () => dados.personal.modalidades === 'ambos';
+const temOnline = () => dados.alunos.some((a) => a.modalidade === 'online');
+// A separação aparece quando o personal atende dos dois jeitos ou já tem aluno online.
+const separarModalidades = () => atendeOsDois() || (temOnline() && dados.alunos.some((a) => a.modalidade === 'presencial'));
+const OPCOES_ATENDIMENTO = [['presencial', 'Presencial'], ['online', 'Online'], ['ambos', 'Os dois']];
+
+function escolherModalidades(valor) {
+  return agir(async () => { await api('conta/modalidades', 'PUT', { modalidades: valor }); });
+}
+
+function cartaoModalidades({ titulo = 'Como você atende seus alunos?', explicar = true } = {}) {
+  const atual = dados.personal.modalidadesDecidida ? dados.personal.modalidades : null;
+  return el('div', { class: 'cartao' },
+    el('h3', {}, titulo),
+    explicar && el('p', { class: 'pequeno suave' }, 'Alunos online ficam separados dos presenciais e não entram na agenda de horários. Cobrança, pausas, pacotes, anamnese e a jornada valem para os dois.'),
+    el('div', { class: 'opcoes tres' },
+      OPCOES_ATENDIMENTO.map(([valor, rotulo]) => el('button', {
+        class: 'opcao', type: 'button', 'aria-pressed': String(atual === valor),
+        onclick: () => atual !== valor && escolherModalidades(valor),
+      }, rotulo))
+    ),
+    atual === 'ambos' && el('p', { class: 'pequeno suave' }, 'No link de cadastro, o aluno diz se o treino é presencial ou online. Só o presencial escolhe horário.'),
+    atual === 'online' && el('p', { class: 'pequeno suave' }, 'Seus alunos são todos online: o link de cadastro não pede horário.')
+  );
+}
+
 function alunosFiltrados() {
   const termo = busca.trim().toLowerCase();
   return dados.alunos
     .filter((a) => a.status !== 'novo')
     .filter((a) => filtro === 'todos' || a.filtro === filtro)
+    .filter((a) => modalidadeVista === 'todas' || a.modalidade === modalidadeVista)
     .filter((a) => !termo || a.nome.toLowerCase().includes(termo))
     .sort((x, y) => ORDEM.indexOf(x.filtro) - ORDEM.indexOf(y.filtro) || x.nome.localeCompare(y.nome));
 }
@@ -650,9 +706,16 @@ function abaAlunos() {
         },
       })
     ),
+    ativos.length > 0 && separarModalidades() && el('div', { class: 'opcoes tres', role: 'group', 'aria-label': 'Presencial ou online' },
+      [['todas', 'Todos'], ['presencial', 'Presencial'], ['online', 'Online']].map(([id, rotulo]) => el('button', {
+        class: 'opcao', type: 'button', 'aria-pressed': String(modalidadeVista === id),
+        onclick: () => { modalidadeVista = id; desenhar(); },
+      }, `${rotulo} ${id === 'todas' ? ativos.length : ativos.filter((a) => a.modalidade === id).length}`))
+    ),
     ativos.length > 0 && el('div', { class: 'filtros', role: 'group', 'aria-label': 'Filtrar alunos' },
       FILTROS.map(([id, rotulo]) => {
-        const n = id === 'todos' ? ativos.length : ativos.filter((a) => a.filtro === id).length;
+        const doGrupo = ativos.filter((a) => modalidadeVista === 'todas' || a.modalidade === modalidadeVista);
+        const n = id === 'todos' ? doGrupo.length : doGrupo.filter((a) => a.filtro === id).length;
         return el('button', { class: 'filtro', 'aria-pressed': String(filtro === id), onclick: () => { filtro = id; desenhar(); } }, `${rotulo} ${n}`);
       })
     ),
@@ -958,7 +1021,7 @@ function folhaAluno() {
       el('span', { class: 'chip ' + classe }, rotulo)
     ),
     erro && el('p', { class: 'erro', role: 'alert' }, erro),
-    dados.agenda && a.status !== 'inativo' && el('div', { class: 'cartao' },
+    dados.agenda && a.status !== 'inativo' && a.modalidade === 'presencial' && el('div', { class: 'cartao' },
       el('div', { class: 'linha entre' },
         el('div', { class: 'cresce' },
           el('h3', {}, 'Horários'),
@@ -1259,6 +1322,26 @@ function folhaFormulario() {
   const situacao = el('select', { id: 'fSituacao' }, el('option', { value: 'ativo' }, 'Ativo'), el('option', { value: 'inativo' }, 'Inativo (parou de treinar)'));
   if (a) situacao.value = a.status === 'inativo' ? 'inativo' : 'ativo';
   const rotulado = (rotulo, campoEl, dica) => el('div', { class: 'campo' }, el('label', { for: campoEl.id }, rotulo), campoEl, dica && el('p', { class: 'pequeno suave' }, dica));
+  // Presencial ou online: aparece para quem atende dos dois jeitos (ou quando o aluno já está no outro).
+  const padraoModalidade = p.modalidades === 'online' ? 'online' : 'presencial';
+  let modalidade = a?.modalidade || (folha.modalidade ?? padraoModalidade);
+  const mostrarModalidade = p.modalidades === 'ambos' || (a && a.modalidade !== padraoModalidade);
+  const campoModalidade = mostrarModalidade && el('div', { class: 'pergunta', role: 'group' },
+    el('p', { class: 'pergunta-titulo' }, 'Modalidade'),
+    el('div', { class: 'opcoes' },
+      ['presencial', 'online'].map((valor) => el('button', {
+        type: 'button', class: 'opcao', 'aria-pressed': String(modalidade === valor),
+        onclick: (e) => {
+          modalidade = valor;
+          folha.modalidade = valor;
+          e.currentTarget.parentElement.querySelectorAll('.opcao').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget)));
+        },
+      }, ROTULO_MODALIDADE[valor]))
+    ),
+    el('p', { class: 'pequeno suave' }, a?.horarios?.length
+      ? 'Se mudar para online, os horários do aluno saem da agenda.'
+      : 'Aluno online não tem horário na agenda.')
+  );
 
   return [
     el('h2', {}, a ? 'Editar ' + primeiro(a.nome) : 'Novo aluno'),
@@ -1269,7 +1352,7 @@ function folhaFormulario() {
         e.preventDefault();
         const c = cobranca.ler();
         if (c.erro) return faltando.mostrar(c.erro);
-        const campos = { nome: nome.value, whatsapp: whats.value, dataInicio: inicio.value || null, ...c };
+        const campos = { nome: nome.value, whatsapp: whats.value, dataInicio: inicio.value || null, modalidade, ...c };
         agirNaFolha(async () => {
           if (a) {
             await api('alunos/' + a.id, 'PUT', { ...campos, baseMeses: campos.dataInicio ? undefined : Number(base.value), status: situacao.value });
@@ -1277,14 +1360,15 @@ function folhaFormulario() {
           } else {
             const r = await api('alunos', 'POST', campos);
             filtro = 'todos';
-            // Com a agenda montada, segue direto para os horários do aluno (dá para deixar para depois).
-            folha = dados.agenda ? { tipo: 'horarios', id: r.id, escolhidos: new Set(), voltar: false, recemCadastrado: true } : null;
+            // Com a agenda montada, o aluno presencial segue direto para os horários (dá para deixar para depois).
+            folha = dados.agenda && modalidade === 'presencial' ? { tipo: 'horarios', id: r.id, escolhidos: new Set(), voltar: false, recemCadastrado: true } : null;
           }
         });
       },
     },
       rotulado('Nome completo', nome),
       rotulado('Celular / WhatsApp', whats),
+      campoModalidade,
       rotulado('Início dos treinos (opcional)', inicio, 'Serve para contar os meses de treino na trilha do aluno.'),
       cobranca.nos,
       a && rotulado('Situação', situacao, 'Aluno inativo não gera novas cobranças. Para uma parada temporária, registre uma pausa.'),
@@ -1526,7 +1610,11 @@ function abaAgenda() {
     ),
     visto && detalheDoHorario(visto),
     el('button', { class: 'botao claro', onclick: abrirConfigAgenda }, 'Ajustar dias e horários de atendimento'),
-    el('p', { class: 'pequeno suave centro' }, 'No link de cadastro, o horário é obrigatório: o aluno novo escolhe entre os vagos e quem já treina marca os seus.'),
+    temOnline() && el('p', { class: 'pequeno suave centro' }, (() => {
+      const n = dados.alunos.filter((a) => a.modalidade === 'online' && a.status !== 'inativo').length;
+      return `${n} ${n === 1 ? 'aluno online não entra' : 'alunos online não entram'} na agenda: online não tem horário com você.`;
+    })()),
+    el('p', { class: 'pequeno suave centro' }, 'No link de cadastro, o horário é obrigatório para o aluno presencial: o novo escolhe entre os vagos e quem já treina marca os seus.'),
   ];
 }
 
@@ -1797,6 +1885,7 @@ function abaNovos() {
           }, rotulo))
       )
     ),
+    cartaoModalidades({ titulo: 'Como você atende', explicar: false }),
     el('h3', {}, novos.length ? `Aguardando sua confirmação (${novos.length})` : 'Aguardando sua confirmação'),
     !novos.length && el('p', { class: 'suave' }, 'Ninguém por enquanto. Quando um aluno se cadastrar pelo link, ele aparece aqui.'),
     novos.map((a) => {
@@ -1809,15 +1898,18 @@ function abaNovos() {
       const faltando = avisoNoFormulario();
       return el('div', { class: 'cartao' },
         el('div', {}, el('h3', {}, a.nome), el('p', { class: 'pequeno suave' }, `Cadastrou-se pelo seu link.${detalhes ? ` ${detalhes}.` : ''}${a.diaVenc ? ` Prefere pagar todo dia ${a.diaVenc}.` : ''} WhatsApp ${whatsLocal(a.whatsapp)}.`)),
-        a.jaTreina != null && el('span', { class: 'chip ' + (a.jaTreina ? 'neutro' : 'lima'), style: 'align-self: flex-start' }, a.jaTreina ? 'Já treina com você' : 'Aluno novo'),
-        dados.agenda && el('div', { class: 'linha entre', style: 'gap: 10px' },
+        el('div', { class: 'linha', style: 'gap: 6px; flex-wrap: wrap' },
+          separarModalidades() && el('span', { class: 'chip neutro' }, ROTULO_MODALIDADE[a.modalidade]),
+          a.jaTreina != null && el('span', { class: 'chip ' + (a.jaTreina ? 'neutro' : 'lima') }, a.jaTreina ? 'Já treina com você' : 'Aluno novo')
+        ),
+        dados.agenda && a.modalidade === 'presencial' && el('div', { class: 'linha entre', style: 'gap: 10px' },
           el('p', { class: 'pequeno linha cresce', style: 'gap: 6px; font-weight: 600' }, icone('relogio', { tamanho: 16 }),
             a.horarios.length
               ? (a.jaTreina ? 'Treina ' : 'Escolheu ') + resumoHorarios(a.horarios)
               : 'Sem horário (agenda estava cheia)'),
           el('button', { class: 'botao claro menor', style: 'width: auto; padding: 0 14px', onclick: () => abrirHorarios(a) }, a.horarios.length ? 'Ajustar' : 'Definir')
         ),
-        dados.agenda && a.horarios.some((h) => dados.agenda.conflitos.some((c) => c.dia === h.dia && c.hora === h.hora)) &&
+        dados.agenda && a.modalidade === 'presencial' && a.horarios.some((h) => dados.agenda.conflitos.some((c) => c.dia === h.dia && c.hora === h.hora)) &&
           el('p', { class: 'pequeno', style: 'color: var(--coral-texto); font-weight: 600' }, 'Um desses horários já tem outro aluno. Confira antes de confirmar.'),
         a.anamnese && el('div', { class: a.anamnese.alertas.length ? 'cartao alerta-saude' : 'cartao', style: 'padding: 12px; gap: 6px' },
           el('p', { class: 'pequeno', style: 'font-weight: 600' }, a.anamnese.alertas.length ? '⚠ Anamnese com alerta de saúde' : 'Anamnese respondida'),
@@ -2070,8 +2162,23 @@ function desenhar() {
   if (codigoNovo) return montar(telaCodigo());
   if (!dados && travado) return montar(telaTravada());
   if (!dados) return montar(telaConta());
-  // Primeiro acesso: antes do painel, o personal monta a agenda ou escolhe "Não uso agenda".
-  if (dados.personal.usaAgenda == null) {
+  // Primeiro acesso: antes do painel, o personal diz como atende (presencial, online ou os dois)
+  // e, se atende presencial, monta a agenda ou escolhe "Não uso agenda". Quem atende só online não precisa de agenda.
+  if (dados.personal.usaAgenda == null && !dados.personal.modalidadesDecidida) {
+    montar(
+      el('header', { class: 'cabeca' },
+        el('img', { class: 'cabeca-icone', src: '/icones/icone-192.png', alt: '' }),
+        el('div', {}, el('p', { class: 'logo-texto' }, 'Renova', el('span', {}, '.AI')), el('h1', {}, 'Painel de ' + P()))
+      ),
+      el('div', { class: 'coluna' },
+        el('p', { class: 'aviso' }, 'Antes de começar, duas perguntas rápidas sobre o seu atendimento.'),
+        erro && el('p', { class: 'erro', role: 'alert' }, erro),
+        cartaoModalidades()
+      )
+    );
+    return;
+  }
+  if (dados.personal.usaAgenda == null && dados.personal.modalidades !== 'online') {
     if (folha?.tipo !== 'agenda') folha = { tipo: 'agenda', rascunho: JSON.parse(JSON.stringify(dados.personal.agenda || PADRAO_AGENDA())), nova: true, primeira: true };
     montar(
       el('header', { class: 'cabeca' },
@@ -2083,7 +2190,9 @@ function desenhar() {
     return;
   }
   const novos = dados.alunos.filter((a) => a.status === 'novo').length;
-  const abas = [['inicio', 'Início'], ['alunos', 'Alunos'], ['agenda', 'Agenda'], ['novos', novos ? `Novos (${novos})` : 'Novos'], ['arte', 'Conquista'], ['conta', 'Conta']];
+  const soOnline = dados.personal.modalidades === 'online';
+  if (soOnline && aba === 'agenda') aba = 'inicio';
+  const abas = [['inicio', 'Início'], ['alunos', 'Alunos'], ...(soOnline ? [] : [['agenda', 'Agenda']]), ['novos', novos ? `Novos (${novos})` : 'Novos'], ['arte', 'Conquista'], ['conta', 'Conta']];
   const conteudo = { inicio: abaInicio, alunos: abaAlunos, agenda: abaAgenda, novos: abaNovos, arte: abaArte, conta: abaConta }[aba];
   const folhas = { fila: folhaFila, aluno: folhaAluno, pagar: folhaPagar, form: folhaFormulario, pacote: folhaPacote, aula: folhaAula, planos: folhaPlanos, agenda: folhaConfigAgenda, horarios: folhaHorarios };
   // Mantém a rolagem da janela quando ela é redesenhada com o mesmo conteúdo.

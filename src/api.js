@@ -168,14 +168,32 @@ function personalPublico(p) {
     anamneseAtiva: p.anamnese_ativa !== 0,
     agenda: lerAgenda(p.agenda), // grade salva (fica guardada mesmo com "Não uso agenda")
     usaAgenda: p.usa_agenda == null ? null : p.usa_agenda === 1, // null: ainda não decidiu (primeiro acesso)
+    modalidades: modalidadesDo(p), // presencial, online ou ambos
+    modalidadesDecidida: p.modalidades != null,
     assinatura: assinaturaPublica(p),
   };
 }
 
 // ---------- Agenda ----------
 
-// A grade só vale quando o personal usa a agenda. "Não uso agenda" guarda a grade, mas ela deixa de valer.
-const agendaAtiva = (p) => (p.usa_agenda === 1 ? lerAgenda(p.agenda) : null);
+// ---------- Modalidade: presencial e online ----------
+// O personal atende presencial, online ou os dois. Aluno online não tem horário de treino com o personal:
+// não entra na agenda, não ocupa vaga e não precisa informar horário. As demais regras (cobrança, pausas,
+// pacotes, anamnese, jornada) valem para os dois.
+const MODALIDADES_PERSONAL = ['presencial', 'online', 'ambos'];
+const modalidadesDo = (p) => (MODALIDADES_PERSONAL.includes(p.modalidades) ? p.modalidades : 'presencial');
+const atendePresencial = (p) => modalidadesDo(p) !== 'online';
+const modalidadeDo = (al) => (al.modalidade === 'online' ? 'online' : 'presencial');
+// Modalidade de um aluno cadastrado pelo personal: quem atende só de um jeito não precisa escolher.
+function lerModalidade(d, p, atual) {
+  if (d.modalidade === 'presencial' || d.modalidade === 'online') return d.modalidade;
+  if (atual) return modalidadeDo(atual);
+  return modalidadesDo(p) === 'online' ? 'online' : 'presencial';
+}
+
+// A grade só vale quando o personal usa a agenda (e atende presencial).
+// "Não uso agenda" guarda a grade, mas ela deixa de valer.
+const agendaAtiva = (p) => (p.usa_agenda === 1 && atendePresencial(p) ? lerAgenda(p.agenda) : null);
 
 // Horários fixos de todos os alunos do personal, por aluno.
 async function horariosPorAluno(db, personalId) {
@@ -196,7 +214,12 @@ async function horariosPorAluno(db, personalId) {
 // Alunos que ocupam vaga na agenda (para conferir se um horário está livre). Quem está em pausa também guarda o horário.
 async function ocupantes(db, personalId, ignorarId = 0) {
   const mapa = await horariosPorAluno(db, personalId);
-  const alunos = (await db.prepare("SELECT id, nome, status FROM alunos WHERE personal_id = ? AND status != 'inativo' AND id != ?").bind(personalId, ignorarId).all()).results || [];
+  const alunos = (
+    await db
+      .prepare("SELECT id, nome, status FROM alunos WHERE personal_id = ? AND status != 'inativo' AND id != ? AND COALESCE(modalidade, 'presencial') = 'presencial'")
+      .bind(personalId, ignorarId)
+      .all()
+  ).results || [];
   return alunos.map((a) => ({ id: a.id, nome: a.nome, status: a.status, horarios: mapa.get(a.id) || [] }));
 }
 
@@ -559,6 +582,15 @@ async function rotear(request, env, partes) {
     return json({ anamneseAtiva: d.ativa });
   }
 
+  // Como o personal atende: presencial, online ou os dois.
+  if (a === 'conta' && b === 'modalidades' && metodo === 'PUT') {
+    const p = await personalLogado(request, db);
+    const d = await corpo(request);
+    if (!MODALIDADES_PERSONAL.includes(d.modalidades)) throw new Falha('Escolha como você atende: presencial, online ou os dois.');
+    await db.prepare('UPDATE personais SET modalidades = ? WHERE id = ?').bind(d.modalidades, p.id).run();
+    return json({ modalidades: d.modalidades });
+  }
+
   // Usa ou não usa a agenda. "Não uso" libera o painel e o link de cadastro deixa de pedir horário.
   // Voltar a usar precisa de uma grade já salva (senão o personal monta a agenda, que já liga o uso).
   if (a === 'conta' && b === 'agenda' && partes[2] === 'uso' && metodo === 'PUT') {
@@ -667,7 +699,8 @@ async function rotear(request, env, partes) {
       todos.push(...r.pagamentos);
       return {
         ...alunoParaPainel(al, r.pagamentos, pausas, hoje, pacsPorAluno.get(al.id) || [], aulsPorAluno.get(al.id) || []),
-        horarios: al.status === 'inativo' ? [] : horsPorAluno.get(al.id) || [],
+        modalidade: modalidadeDo(al),
+        horarios: al.status === 'inativo' || modalidadeDo(al) === 'online' ? [] : horsPorAluno.get(al.id) || [],
         jaTreina: al.ja_treina == null ? null : !!al.ja_treina,
       };
     });
@@ -696,6 +729,22 @@ async function rotear(request, env, partes) {
         atual: 11, // posição do mês atual na lista acima
         ...posicao,
         temPacote: saida.some((x) => x.modo === 'pacote'),
+        // Separação presencial x online, mês a mês (só quando há aluno online).
+        porModalidade: saida.some((x) => x.modalidade === 'online')
+          ? Object.fromEntries(['presencial', 'online'].map((mod) => {
+              const ids = new Set(alunos.filter((al) => modalidadeDo(al) === mod).map((al) => al.id));
+              const dela = (lista) => lista.filter((x) => ids.has(x.aluno_id));
+              const meses = serieMensal([...dela(todos), ...pacotesComoRecebimentos(dela(pacs))], hoje, 12, mesesFuturos(todos, hoje)).map((m) =>
+                m.futuro ? { ...m, ...projecaoDoMes(alunos.filter((al) => ids.has(al.id)), pagsPorAluno, pausPorAluno, m.mes) } : m
+              );
+              const doGrupo = saida.filter((x) => x.modalidade === mod);
+              return [mod, {
+                meses: meses.map((m) => ({ recebido: m.recebido, previsto: m.previsto, recebidoDoMes: m.recebidoDoMes, futuro: !!m.futuro })),
+                ativos: doGrupo.filter((x) => x.status === 'ativo' && !x.emPausa).length,
+                inadimplentes: doGrupo.filter((x) => x.filtro === 'atrasado').length,
+              }];
+            }))
+          : null,
         alunos: {
           ativos: saida.filter((x) => x.status === 'ativo' && !x.emPausa).length,
           pausados: saida.filter((x) => x.status === 'ativo' && x.emPausa).length,
@@ -704,7 +753,7 @@ async function rotear(request, env, partes) {
         },
       },
       alunos: saida,
-      agenda: configAgenda ? montarAgenda(configAgenda, saida) : null,
+      agenda: configAgenda ? montarAgenda(configAgenda, saida.filter((x) => x.modalidade === 'presencial')) : null,
       frases: frases.map((f) => ({ id: f.id, texto: f.texto, ativa: !!f.ativa, origem: f.origem })),
     });
   }
@@ -745,12 +794,13 @@ async function rotear(request, env, partes) {
     const total = await db.prepare('SELECT COUNT(*) AS n FROM alunos WHERE personal_id = ?').bind(p.id).first();
     if (total.n >= 500) throw new Falha('Você chegou ao limite de 500 alunos.');
     const base = mesesBase(mesInicio, mesCadastro, mesControle, 0);
+    const modalidade = lerModalidade(d, p);
     const r = await db
       .prepare(
-        'INSERT INTO alunos (personal_id, token, nome, whatsapp, mes_inicio, data_inicio, meses_pausa, base_meses, seq_base, mes_cadastro, mes_controle, status, valor, dia_venc, modo, pacote_aulas, criado_em) ' +
-          "VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'ativo', ?, ?, ?, ?, ?)"
+        'INSERT INTO alunos (personal_id, token, nome, whatsapp, mes_inicio, data_inicio, meses_pausa, base_meses, seq_base, mes_cadastro, mes_controle, status, valor, dia_venc, modo, pacote_aulas, criado_em, modalidade) ' +
+          "VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'ativo', ?, ?, ?, ?, ?, ?)"
       )
-      .bind(p.id, aleatorio(12), nome, whats, mesInicio, dataInicio, base, base, mesCadastro, mesControle, valor, dia, modo, pacoteAulas, new Date().toISOString())
+      .bind(p.id, aleatorio(12), nome, whats, mesInicio, dataInicio, base, base, mesCadastro, mesControle, valor, dia, modo, pacoteAulas, new Date().toISOString(), modalidade)
       .run();
     const id = r.meta.last_row_id;
     if (modo === 'pacote' && d.pacotePago) await db.batch(comandosPacote(db, id, pacoteAulas, valor, dataISO(hoje)));
@@ -772,6 +822,7 @@ async function rotear(request, env, partes) {
       if (whats !== aluno.whatsapp) await semDuplicado(db, p.id, whats, aluno.id);
       const { modo, valor, pacoteAulas, dia } = lerCobranca(d, aluno);
       const status = d.status === 'inativo' ? 'inativo' : 'ativo';
+      const modalidade = lerModalidade(d, p, aluno);
       let dataInicio = aluno.data_inicio;
       if (d.dataInicio !== undefined) dataInicio = d.dataInicio ? dataValida(d.dataInicio, 'data de início') : null;
       if (dataInicio && dataInicio > dataISO(hoje)) throw new Falha('A data de início não pode ser no futuro.');
@@ -804,9 +855,9 @@ async function rotear(request, env, partes) {
       await db.batch([
         db
           .prepare(
-            'UPDATE alunos SET nome = ?, whatsapp = ?, data_inicio = ?, mes_inicio = ?, valor = ?, dia_venc = ?, base_meses = ?, seq_base = ?, mes_controle = ?, gerar_desde = ?, status = ?, modo = ?, pacote_aulas = ? WHERE id = ?'
+            'UPDATE alunos SET nome = ?, whatsapp = ?, data_inicio = ?, mes_inicio = ?, valor = ?, dia_venc = ?, base_meses = ?, seq_base = ?, mes_controle = ?, gerar_desde = ?, status = ?, modo = ?, pacote_aulas = ?, modalidade = ? WHERE id = ?'
           )
-          .bind(nome, whats, dataInicio, mesInicio, valor, dia, base, seqBase, mesControle, gerarDesde, status, modo, pacoteAulas, aluno.id),
+          .bind(nome, whats, dataInicio, mesInicio, valor, dia, base, seqBase, mesControle, gerarDesde, status, modo, pacoteAulas, modalidade, aluno.id),
         // Mensalidades ainda dentro do prazo acompanham o novo valor e o novo dia.
         ...(modo === 'mensal'
           ? [db
@@ -818,8 +869,8 @@ async function rotear(request, env, partes) {
           ? [db.prepare("UPDATE pagamentos SET status = 'dispensado' WHERE aluno_id = ? AND status = 'aberto' AND mes >= ?").bind(aluno.id, mesAtual)]
           : []),
         ...(modo === 'pacote' && d.pacotePago ? comandosPacote(db, aluno.id, pacoteAulas, valor, dataISO(hoje)) : []),
-        // Aluno inativo libera os horários dele na agenda.
-        ...(status === 'inativo' ? [db.prepare('DELETE FROM horarios WHERE aluno_id = ?').bind(aluno.id)] : []),
+        // Aluno inativo ou que passou a treinar online libera os horários dele na agenda.
+        ...(status === 'inativo' || modalidade === 'online' ? [db.prepare('DELETE FROM horarios WHERE aluno_id = ?').bind(aluno.id)] : []),
       ]);
       return json({ ok: true });
     }
@@ -828,6 +879,7 @@ async function rotear(request, env, partes) {
     if (c === 'horarios' && !d4 && metodo === 'PUT') {
       const d = await corpo(request);
       if (aluno.status === 'inativo') throw new Falha('Aluno inativo não ocupa horário. Reative o cadastro antes.');
+      if (modalidadeDo(aluno) === 'online') throw new Falha('Aluno online não tem horário na agenda.');
       await db.batch(await comandosHorarios(db, p, aluno, d.horarios));
       return json({ ok: true });
     }
@@ -1137,13 +1189,16 @@ async function rotear(request, env, partes) {
     // Ninguém vê quem ocupa os horários.
     const agendaConvite = agendaAtiva(p);
     // Personal que ainda não decidiu se usa agenda (primeiro acesso): o link espera, para ninguém entrar sem horário.
-    const configurando = p.usa_agenda == null;
+    // (Quem atende só online não usa agenda, então não espera.)
+    const configurando = atendePresencial(p) && p.usa_agenda == null;
+    const modalidades = modalidadesDo(p);
     if (configurando && metodo === 'POST') throw new Falha(`${p.nome.trim()} está terminando de configurar a agenda. Tente de novo em breve.`, 423);
     if (metodo === 'GET' && configurando) return json({ personal: { nome: p.nome, slug: p.slug, temFoto: !!p.foto }, configurando: true });
     if (metodo === 'GET') {
       return json({
         personal: { nome: p.nome, slug: p.slug, temFoto: !!p.foto },
         anamnese: p.anamnese_ativa !== 0 ? ANAMNESE : [],
+        modalidades, // "ambos": o aluno diz se o treino é presencial ou online
         agenda: agendaConvite
           ? { duracao: agendaConvite.duracao, livres: livresDaAgenda(agendaConvite, await ocupantes(db, p.id)), grade: horariosDaGrade(agendaConvite) }
           : null,
@@ -1158,8 +1213,14 @@ async function rotear(request, env, partes) {
       if (!d.aceite) throw new Falha('É preciso aceitar o compartilhamento dos dados para continuar.');
       // "tipo" vem da página atual; quem abriu a página antes desta versão não manda e segue sem horário.
       const tipo = d.tipo === 'novo' || d.tipo === 'ja_treina' ? d.tipo : null;
-      const pedidos = Array.isArray(d.horarios) ? d.horarios : [];
-      if (agendaConvite && tipo && !pedidos.length) {
+      let modalidade = modalidades === 'ambos' ? (d.modalidade === 'online' || d.modalidade === 'presencial' ? d.modalidade : null) : modalidades;
+      if (!modalidade) {
+        if (tipo) throw new Falha('Conte se o seu treino é presencial ou online.');
+        modalidade = 'presencial'; // página aberta antes desta versão
+      }
+      // Online não tem horário de treino com o personal.
+      const pedidos = modalidade === 'presencial' && Array.isArray(d.horarios) ? d.horarios : [];
+      if (agendaConvite && tipo && modalidade === 'presencial' && !pedidos.length) {
         const semVaga = tipo === 'novo' && !livresDaAgenda(agendaConvite, await ocupantes(db, p.id)).length;
         if (!semVaga) throw new Falha(tipo === 'novo' ? 'Escolha seu horário de treino.' : 'Marque os horários em que você treina.');
       }
@@ -1194,11 +1255,11 @@ async function rotear(request, env, partes) {
       await db.batch([
         db
           .prepare(
-            'INSERT INTO alunos (personal_id, token, nome, whatsapp, mes_inicio, data_inicio, meses_pausa, base_meses, seq_base, mes_cadastro, status, valor, dia_venc, criado_em, anamnese, ja_treina) ' +
-              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'novo', ?, ?, ?, ?, ?)"
+            'INSERT INTO alunos (personal_id, token, nome, whatsapp, mes_inicio, data_inicio, meses_pausa, base_meses, seq_base, mes_cadastro, status, valor, dia_venc, criado_em, anamnese, ja_treina, modalidade) ' +
+              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'novo', ?, ?, ?, ?, ?, ?)"
           )
           .bind(p.id, token, nome, whats, mesInicio, mesInicio ? mesInicio + '-01' : null, pausa, base, pausa > 0 ? 0 : base, mesCadastro, null, diaAluno, new Date().toISOString(), anamnese,
-            tipo ? (tipo === 'ja_treina' ? 1 : 0) : null),
+            tipo ? (tipo === 'ja_treina' ? 1 : 0) : null, modalidade),
         ...horarios,
       ]);
       return json({ token });
