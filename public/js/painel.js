@@ -214,6 +214,7 @@ function cartaoApagarConta() {
     el('ul', { class: 'pequeno', style: 'margin: 0; padding-left: 18px' },
       el('li', {}, 'Seus alunos, mensalidades, anamneses, propostas e agenda são apagados e não dá para recuperar.'),
       el('li', {}, 'Os links dos seus alunos param de funcionar.'),
+      el('li', {}, 'Não dá para desfazer. As cópias de segurança do Renova.AI são do sistema inteiro, para proteger contra falhas, e não servem para recuperar uma conta apagada.'),
       el('li', {}, 'Se você tem renovação automática no cartão, ela é cancelada. O tempo já pago não é devolvido.')
     ),
     el('div', { class: 'campo' }, el('label', { for: 'motivoExclusao' }, 'Por que você está saindo? (opcional)'), motivo),
