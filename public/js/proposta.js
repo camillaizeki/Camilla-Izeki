@@ -89,7 +89,7 @@ function cartaoAceite() {
     el('label', { class: 'marca' }, aceite, el('span', { class: 'pequeno', style: 'font-weight: 600' }, 'Li e aceito esta proposta e as condições acima.')),
     mensagem,
     el('button', { class: 'botao', type: 'submit' }, 'Aceitar proposta'),
-    el('p', { class: 'pequeno suave' }, 'Ao aceitar, ficam registrados seu nome, CPF, data e hora. ', el('a', { href: '/privacidade' }, 'Privacidade'))
+    el('p', { class: 'pequeno suave' }, 'Ao aceitar, ficam registrados seu nome, CPF, data, hora e endereço IP. ', el('a', { href: '/privacidade' }, 'Privacidade'))
   );
 }
 

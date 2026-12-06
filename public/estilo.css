@@ -534,3 +534,23 @@ details > summary { list-style-position: inside; }
   80% { transform: rotate(3deg); }
 }
 @media (prefers-reduced-motion: reduce) { .aniversario-bolo { animation: none; } }
+
+/* Páginas de termos de uso e privacidade */
+.legal { gap: 12px; }
+.legal h2 { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--linha); font-size: 18px; }
+.legal ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.legal .tabela { overflow-x: auto; border: 1px solid var(--linha); border-radius: 14px; background: var(--superficie); }
+.legal table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.legal th, .legal td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--linha); }
+.legal tr:last-child td { border-bottom: none; }
+.legal th { background: var(--marca-suave); color: var(--marca-texto); font-weight: 600; }
+.legal .rodape-legal { margin-top: 18px; }
+@media (max-width: 520px) {
+  .legal table.empilhar thead { display: none; }
+  .legal table.empilhar, .legal table.empilhar tbody, .legal table.empilhar tr, .legal table.empilhar td { display: block; width: 100%; }
+  .legal table.empilhar tr { padding: 10px 12px; border-bottom: 1px solid var(--linha); }
+  .legal table.empilhar tr:last-child { border-bottom: none; }
+  .legal table.empilhar td { padding: 2px 0; border: none; }
+  .legal table.empilhar td:first-child { font-weight: 600; }
+  .legal table.empilhar td + td::before { content: attr(data-label) ": "; color: var(--suave); }
+}
