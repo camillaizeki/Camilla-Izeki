@@ -90,7 +90,7 @@ test('proposta: modelo, envio, página pública, aceite e cadastro pelo convite'
   esquecerBanco();
   const env = { DB: bancoFalso() };
   const { chamar, sair, entrar } = cliente(env);
-  await chamar('conta/criar', 'POST', { nome: 'Laisse Queiroz', email: 'laisse@exemplo.com', senha: 'senha-forte-1', slug: 'laisse' });
+  await chamar('conta/criar', 'POST', { nome: 'Laisse Queiroz', email: 'laisse@exemplo.com', senha: 'senha-forte-1', slug: 'laisse', aceiteTermos: true });
   await chamar('conta/modalidades', 'PUT', { modalidades: 'ambos' });
   await chamar('conta/agenda/uso', 'PUT', { usa: false });
 
@@ -227,7 +227,7 @@ test('texto das condições: o personal pode escrever o seu, e a desistência do
   esquecerBanco();
   const env = { DB: bancoFalso() };
   const { chamar } = cliente(env);
-  await chamar('conta/criar', 'POST', { nome: 'Laisse Queiroz', email: 'l2@exemplo.com', senha: 'senha-forte-1', slug: 'laisse2' });
+  await chamar('conta/criar', 'POST', { nome: 'Laisse Queiroz', email: 'l2@exemplo.com', senha: 'senha-forte-1', slug: 'laisse2', aceiteTermos: true });
   await chamar('conta/proposta', 'PUT', { ...MODELO, textos: { presencial: proprio, online: null } });
   const { token } = (await chamar('propostas', 'POST', { nome: 'Ana Souza', modalidade: 'presencial', diaVenc: 10 })).corpo;
   const pr = (await chamar('proposta/' + token)).corpo.proposta;

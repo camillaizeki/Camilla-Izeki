@@ -67,7 +67,7 @@ function montarAmbiente({ chavePublica = 'APP_USR-chave-publica' } = {}) {
 test('sem a chave pública, a renovação automática fica indisponível', async () => {
   esquecerBanco();
   const { chamar } = montarAmbiente({ chavePublica: null });
-  await chamar('conta/criar', 'POST', { nome: 'Rafa', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'rafa' });
+  await chamar('conta/criar', 'POST', { nome: 'Rafa', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'rafa', aceiteTermos: true });
   const r = await chamar('assinatura');
   assert.equal(r.corpo.recorrenteDisponivel, false);
   assert.equal((await chamar('assinatura/recorrente', 'POST', { plano: 'mensal', token: 'tokendecartao123' })).status, 503);
@@ -77,7 +77,7 @@ test('sem a chave pública, a renovação automática fica indisponível', async
 test('renovação automática: ativa com o cartão do app, cobra a cada período, pausa e cancela', async () => {
   esquecerBanco();
   const { mp, chamar, aviso, sql, um } = montarAmbiente();
-  await chamar('conta/criar', 'POST', { nome: 'Bia Souza', email: 'bia@exemplo.com', senha: 'senha-forte-1', slug: 'bia' });
+  await chamar('conta/criar', 'POST', { nome: 'Bia Souza', email: 'bia@exemplo.com', senha: 'senha-forte-1', slug: 'bia', aceiteTermos: true });
   const conta = um('SELECT id FROM personais WHERE slug = ?', 'bia');
   sql("UPDATE personais SET acesso_ate = '2020-01-01T00:00:00.000Z' WHERE id = ?", conta.id);
   assert.equal((await chamar('painel')).status, 402);

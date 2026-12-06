@@ -120,8 +120,57 @@ function telaTravada() {
       titulo: bloqueada ? 'Falar com o suporte' : 'Dúvidas sobre o pagamento?',
       motivo: bloqueada ? 'minha conta está suspensa' : 'tenho uma dúvida sobre o pagamento da assinatura',
     }),
+    cartaoExportar(),
     el('button', { class: 'link', onclick: () => agir(async () => { await api('conta/sair', 'POST', {}); travado = null; dados = null; }) }, 'Sair da conta'),
   ];
+}
+
+// ---------- Termos e dados ----------
+
+const linkTermos = (texto) => el('a', { href: '/termos', target: '_blank', rel: 'noopener' }, texto);
+const linkPrivacidade = (texto) => el('a', { href: '/privacidade', target: '_blank', rel: 'noopener' }, texto);
+
+// Quem tinha conta antes dos termos (ou de uma versão nova) aceita antes de usar o painel.
+function telaTermos() {
+  const caixa = el('input', { type: 'checkbox', name: 'aceite', required: true });
+  return [
+    el('div', { class: 'coluna', style: 'margin-top: 6vh' },
+      el('div', { class: 'cabeca' }, el('img', { class: 'cabeca-icone', src: '/icones/icone-192.png', alt: '' }), el('p', { class: 'logo-texto', style: 'font-size: 18px' }, 'Renova', el('span', {}, '.AI'))),
+      el('h1', {}, 'Termos de uso e privacidade'),
+      el('p', { class: 'suave' }, 'Publicamos os Termos de uso e a Política de privacidade do Renova.AI. Eles explicam o que o app faz, como funcionam a assinatura e o cancelamento, e como cuidamos dos seus dados e dos dados dos seus alunos.')
+    ),
+    el('form', {
+      class: 'coluna', style: 'gap: 14px',
+      onsubmit: (e) => {
+        e.preventDefault();
+        agir(() => api('conta/termos', 'POST', { aceite: caixa.checked }));
+      },
+    },
+      el('div', { class: 'dupla' },
+        el('a', { class: 'botao claro menor', href: '/termos', target: '_blank', rel: 'noopener' }, 'Ler os termos'),
+        el('a', { class: 'botao claro menor', href: '/privacidade', target: '_blank', rel: 'noopener' }, 'Ler a privacidade')
+      ),
+      el('label', { class: 'marca' }, caixa, el('span', { class: 'pequeno' }, 'Li e aceito os ', linkTermos('Termos de uso'), ' e a ', linkPrivacidade('Política de privacidade'), '.')),
+      erro && el('p', { class: 'erro', role: 'alert' }, erro),
+      el('button', { class: 'botao', type: 'submit' }, 'Continuar')
+    ),
+    el('button', { class: 'link', onclick: () => agir(async () => { await api('conta/sair', 'POST', {}); dados = null; }) }, 'Sair da conta'),
+  ];
+}
+
+// Exportação dos dados: planilhas para abrir no Excel ou no Google Planilhas e uma cópia completa.
+function cartaoExportar() {
+  const baixar = (formato, texto) => el('a', { class: 'botao claro menor', href: '/api/conta/exportar?formato=' + formato, download: '' }, texto);
+  return el('div', { class: 'cartao' },
+    el('h3', {}, 'Seus dados'),
+    el('p', { class: 'pequeno suave' }, 'Baixe uma cópia quando quiser: para o contador, para guardar ou para levar para outro sistema.'),
+    el('div', { class: 'coluna', style: 'gap: 8px' },
+      baixar('alunos', 'Planilha de alunos'),
+      baixar('pagamentos', 'Planilha de pagamentos'),
+      baixar('completo', 'Cópia completa (todos os dados)')
+    ),
+    el('p', { class: 'pequeno suave' }, 'As planilhas abrem no Excel e no Google Planilhas. A cópia completa traz tudo, incluindo anamneses e propostas.')
+  );
 }
 
 async function agir(funcao) {
@@ -146,7 +195,7 @@ function telaConta() {
     erro = '';
     try {
       if (criando) {
-        const r = await api('conta/criar', 'POST', { nome: f.nome.value, email: f.email.value, senha: f.senha.value, slug: f.slug.value });
+        const r = await api('conta/criar', 'POST', { nome: f.nome.value, email: f.email.value, senha: f.senha.value, slug: f.slug.value, aceiteTermos: f.aceite.checked });
         codigoNovo = r.codigo;
         aba = 'conta';
       } else if (esqueci) {
@@ -1173,7 +1222,9 @@ function blocoAnamnese(a) {
     el('div', { class: 'cartao' },
       el('h3', {}, 'Sobre o aluno'),
       an.resumo && el('p', { class: 'pequeno' }, an.resumo),
-      !an.saude && el('p', { class: 'pequeno suave' }, 'Preferiu não responder sobre saúde.'),
+      !an.saude && el('p', { class: 'pequeno suave' }, an.saudeRetiradaEm
+        ? `Retirou a autorização de saúde em ${dataBR(an.saudeRetiradaEm.slice(0, 10))}; as respostas de saúde foram apagadas.`
+        : 'Preferiu não responder sobre saúde.'),
       completa && el('details', {},
         el('summary', { class: 'pequeno', style: 'cursor: pointer; font-weight: 600' }, 'Ver todas as respostas'),
         completa.etapas.map((e) => el('div', { style: 'margin-top: 10px' },
@@ -1181,6 +1232,17 @@ function blocoAnamnese(a) {
           e.itens.map((i) => el('p', { class: 'pequeno' }, el('span', { class: 'suave' }, i.pergunta + ' '), i.resposta))
         )),
         el('p', { class: 'pequeno suave', style: 'margin-top: 10px' }, `Respondida em ${dataBR(completa.respondidaEm.slice(0, 10))}.`)
+      ),
+      an.saude && el('div', { class: 'linha entre', style: 'margin-top: 6px' },
+        el('p', { class: 'pequeno suave cresce' }, `Autorizou guardar os dados de saúde em ${dataBR((an.consentimentoSaudeEm || an.respondidaEm).slice(0, 10))}.`),
+        el('button', {
+          class: 'link pequeno',
+          onclick: () => {
+            if (confirm(`${primeiro(a.nome)} retirou a autorização? As respostas de saúde serão apagadas e não dá para desfazer.`)) {
+              agirNaFolha(() => api(`alunos/${a.id}/saude`, 'DELETE'));
+            }
+          },
+        }, 'Retirou a autorização')
       )
     )
   );
@@ -1954,7 +2016,18 @@ function folhaProposta() {
     x.aceite && el('div', { class: 'cartao', style: 'border: 1.5px solid var(--marca); background: linear-gradient(160deg, var(--superficie) 40%, var(--marca-suave))' },
       el('div', { class: 'linha', style: 'gap: 8px' }, icone('check', { tamanho: 20, cor: '#00796A', traco: 3 }), el('h3', {}, 'Aceita')),
       el('p', { class: 'pequeno' }, `Em ${dataHoraBR(x.aceite.em)}, por ${x.aceite.nome}, CPF ${formatarCpfPainel(x.aceite.cpf)}.`),
-      el('p', { class: 'pequeno suave' }, x.aceite.imagem ? 'Autorizou o uso de imagem.' : 'Não autorizou o uso de imagem.'),
+      x.aceite.imagem
+        ? el('div', { class: 'linha entre' },
+          el('p', { class: 'pequeno suave cresce' }, 'Autorizou o uso de imagem.'),
+          el('button', {
+            class: 'link pequeno',
+            onclick: () => {
+              if (confirm(`${primeiro(x.aceite.nome)} retirou a autorização de uso de imagem?`)) agirNaFolha(() => api(`propostas/${x.id}/imagem`, 'DELETE'));
+            },
+          }, 'Retirou a autorização'))
+        : el('p', { class: 'pequeno suave' }, x.aceite.imagemRetiradaEm
+          ? `Retirou a autorização de uso de imagem em ${dataBR(x.aceite.imagemRetiradaEm.slice(0, 10))}.`
+          : 'Não autorizou o uso de imagem.'),
       aluno
         ? el('button', { class: 'botao claro menor', onclick: () => (aluno.status === 'novo' ? (folha = null, trocarAba('novos')) : abrirAluno(aluno)) },
           aluno.status === 'novo' ? 'Confirmar o cadastro na aba Novos' : 'Abrir ficha do aluno')
@@ -2778,7 +2851,9 @@ function abaConta() {
         }),
       }, p.temCodigo ? 'Gerar novo código' : 'Gerar código de recuperação')
     ),
+    cartaoExportar(),
     cartaoSuporte({ nome: p.nome, email: p.email }, { motivo: 'tenho uma dúvida' }),
+    el('p', { class: 'pequeno suave centro' }, linkTermos('Termos de uso'), ' · ', linkPrivacidade('Privacidade')),
     secaoInstalar(),
     el('button', { class: 'link', onclick: () => agir(async () => { await api('conta/sair', 'POST', {}); dados = null; }) }, 'Sair da conta'),
   ];
@@ -2815,6 +2890,7 @@ function desenhar() {
   if (codigoNovo) return montar(telaCodigo());
   if (!dados && travado) return montar(telaTravada());
   if (!dados) return montar(telaConta());
+  if (dados.personal.termosPendentes) return montar(telaTermos());
   // Primeiro acesso: antes do painel, o personal diz como atende (presencial, online ou os dois)
   // e, se atende presencial, monta a agenda ou escolhe "Não uso agenda". Quem atende só online não precisa de agenda.
   if (dados.personal.usaAgenda == null && !dados.personal.modalidadesDecidida) {

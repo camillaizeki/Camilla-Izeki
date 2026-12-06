@@ -140,7 +140,7 @@ test('cadastro e aviso no celular no dia do aniversário', async () => {
     PUSH_FETCH: async (url, opcoes) => { enviados.push({ url, opcoes }); return new Response(null, { status: respostaPush }); },
   };
   const { chamar } = cliente(env);
-  await chamar('conta/criar', 'POST', { nome: 'Rafa Lima', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'rafa' });
+  await chamar('conta/criar', 'POST', { nome: 'Rafa Lima', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'rafa', aceiteTermos: true });
   await chamar('conta/agenda/uso', 'PUT', { usa: false });
 
   // Cadastro pelo personal, com e sem aniversário

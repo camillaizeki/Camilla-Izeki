@@ -120,7 +120,7 @@ const um = (texto, ...v) => env.DB.sqlite.prepare(texto).get(...v);
 
 test('teste grátis de 7 dias, trava, pagamento por Pix e cartão, e administração', async () => {
   esquecerBanco();
-  let r = await chamar('conta/criar', 'POST', { nome: 'Rafa Lima', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'rafa' });
+  let r = await chamar('conta/criar', 'POST', { nome: 'Rafa Lima', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'rafa', aceiteTermos: true });
   assert.equal(r.status, 200);
   const conta = um('SELECT id, plano, acesso_ate FROM personais WHERE slug = ?', 'rafa');
   assert.equal(conta.plano, 'teste');
@@ -259,7 +259,7 @@ test('teste grátis de 7 dias, trava, pagamento por Pix e cartão, e administra�
   assert.equal((await chamar('admin/config', 'PUT', { mensal: 0, trimestral: 1, semestral: 1, anual: 1, diasTeste: 1, descontoPix: 1, parcelasMax: 1 }, 'admin')).status, 400);
   r = await chamar('assinatura');
   assert.equal(r.corpo.planos.anual.parcelas, 6);
-  r = await chamar('conta/criar', 'POST', { nome: 'Bia', email: 'bia@exemplo.com', senha: 'senha-forte-2', slug: 'bia' });
+  r = await chamar('conta/criar', 'POST', { nome: 'Bia', email: 'bia@exemplo.com', senha: 'senha-forte-2', slug: 'bia', aceiteTermos: true });
   const bia = um('SELECT acesso_ate FROM personais WHERE slug = ?', 'bia');
   assert.ok(Math.abs((Date.parse(bia.acesso_ate) - Date.now()) / 86400000 - 14) < 0.01);
 
@@ -276,7 +276,7 @@ test('sem token do Mercado Pago, o checkout avisa que está em configuração', 
     const r = await atenderApi(new Request('https://x/api/' + caminho, { method: 'POST', headers: { cookie }, body: JSON.stringify(dados) }), semMP, caminho.split('/'));
     return { status: r.status, cookie: (r.headers.get('set-cookie') || '').split(';')[0] };
   };
-  const { cookie } = await pedir('conta/criar', { nome: 'Caio', email: 'caio@exemplo.com', senha: 'senha-forte-3', slug: 'caio' });
+  const { cookie } = await pedir('conta/criar', { nome: 'Caio', email: 'caio@exemplo.com', senha: 'senha-forte-3', slug: 'caio', aceiteTermos: true });
   assert.equal((await pedir('assinatura/checkout', { plano: 'anual', metodo: 'pix' }, cookie)).status, 503);
   esquecerBanco();
 });

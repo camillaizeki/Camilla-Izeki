@@ -47,7 +47,7 @@ test('fluxo do pacote pela API', async () => {
     return { status: r.status, corpo: await r.json() };
   };
 
-  await chamar('conta/criar', 'POST', { nome: 'Thais Sousa', email: 't@exemplo.com', senha: 'senha-forte-1', slug: 'thais' });
+  await chamar('conta/criar', 'POST', { nome: 'Thais Sousa', email: 't@exemplo.com', senha: 'senha-forte-1', slug: 'thais', aceiteTermos: true });
   await chamar('conta', 'PUT', { nome: 'Thais Sousa', pixTipo: 'email', pixChave: 't@exemplo.com', pixCidade: 'Goiânia' });
 
   // Cadastro pelo personal: pacote de 10 aulas por R$ 800, já pago hoje
@@ -131,7 +131,7 @@ test('fluxo do pacote pela API', async () => {
 
   // Outro personal não registra aula nem pacote para ela
   const cookieThais = cookie;
-  await chamar('conta/criar', 'POST', { nome: 'Outro', email: 'o@exemplo.com', senha: 'senha-forte-2', slug: 'outro' });
+  await chamar('conta/criar', 'POST', { nome: 'Outro', email: 'o@exemplo.com', senha: 'senha-forte-2', slug: 'outro', aceiteTermos: true });
   assert.equal((await chamar(`alunos/${id}/aulas`, 'POST', {})).status, 404);
   assert.equal((await chamar(`alunos/${id}/pacotes`, 'POST', { aulas: 10, valor: 1 })).status, 404);
   cookie = cookieThais;
@@ -146,7 +146,7 @@ test('fluxo do pacote pela API', async () => {
 test('autocadastro com dia de vencimento escolhido pelo aluno', async () => {
   esquecerBanco();
   const env = { DB: bancoFalso() };
-  const r0 = await atenderApi(new Request('https://t/api/conta/criar', { method: 'POST', body: JSON.stringify({ nome: 'Thais', email: 'x@exemplo.com', senha: 'senha-forte-1', slug: 'thais' }) }), env, ['conta', 'criar']);
+  const r0 = await atenderApi(new Request('https://t/api/conta/criar', { method: 'POST', body: JSON.stringify({ nome: 'Thais', email: 'x@exemplo.com', senha: 'senha-forte-1', slug: 'thais', aceiteTermos: true }) }), env, ['conta', 'criar']);
   assert.equal(r0.status, 200);
   env.DB.sqlite.exec('UPDATE personais SET usa_agenda = 0'); // "Não uso agenda"
   const r = await atenderApi(new Request('https://t/api/convite/thais', { method: 'POST', body: JSON.stringify({ nome: 'Ana', whatsapp: '62900001111', diaVenc: 31, aceite: true }) }), env, ['convite', 'thais']);

@@ -74,7 +74,7 @@ test('fluxo: personal monta a agenda, aluno escolhe no convite e o personal troc
     if (c) cookie = c.split(';')[0];
     return { status: r.status, corpo: await r.json() };
   };
-  await chamar('conta/criar', 'POST', { nome: 'Rafa Lima', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'rafa' });
+  await chamar('conta/criar', 'POST', { nome: 'Rafa Lima', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'rafa', aceiteTermos: true });
   const pessoal = cookie;
 
   // Primeiro acesso: o link espera até o personal decidir sobre a agenda
@@ -192,7 +192,7 @@ test('convite: quem já treina marca o horário dele, mesmo ocupado; aluno novo 
     if (c) cookie = c.split(';')[0];
     return { status: r.status, corpo: await r.json() };
   };
-  await chamar('conta/criar', 'POST', { nome: 'Rafa Lima', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'rafa' });
+  await chamar('conta/criar', 'POST', { nome: 'Rafa Lima', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'rafa', aceiteTermos: true });
   const pessoal = cookie;
   await chamar('conta/agenda', 'PUT', { duracao: 60, vagas: 1, dias: { 1: [['06:00', '08:00']] } });
   const ana = (await chamar('alunos', 'POST', { nome: 'Ana Souza', whatsapp: '62911112222', modo: 'mensal', valor: 25000, diaVenc: 5 })).corpo.id;

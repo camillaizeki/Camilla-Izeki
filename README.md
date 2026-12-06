@@ -107,3 +107,13 @@ Em "Esqueci minha senha", ele informa e-mail, código e a senha nova. Um novo c�
 Quem perder a senha e o código pede ajuda à administração. Em `/admin`, na ficha do usuário,
 gera-se um código novo para o e-mail da conta. A chave fica na Cloudflare como segredo `ADMIN_KEY`
 (em *Settings > Variables and Secrets*, tipo *Secret*, com 20 caracteres ou mais). Sem esse segredo, a área fica desligada.
+
+## Termos, autorizações e exportação de dados
+
+- `/termos` e `/privacidade` são as páginas legais. A versão em vigor fica em `VERSAO_TERMOS` (`src/api.js`).
+  Ao publicar uma versão nova dos textos, troque essa data: cada personal aceita de novo no próximo acesso ao painel.
+  O aceite (versão, data e hora) fica em `personais.termos_versao` e `personais.termos_aceitos_em`.
+- O consentimento de saúde da anamnese guarda a data junto das respostas. Na ficha do aluno, "Retirou a autorização"
+  apaga as respostas de saúde e registra a data. A autorização de uso de imagem da proposta também pode ser retirada.
+- Na aba Conta, "Seus dados" baixa a planilha de alunos, a de pagamentos (CSV, abre no Excel) e a cópia completa (JSON).
+  A exportação funciona mesmo com o teste ou o plano vencido. Senhas, sessões e códigos de acesso ficam de fora.
