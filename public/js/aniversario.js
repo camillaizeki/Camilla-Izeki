@@ -70,9 +70,10 @@ export function proximosAniversarios(alunos, hojeISO, dias = 7) {
 
 const primeiroNome = (nome) => String(nome || '').trim().split(/\s+/)[0];
 
-// "Ana", "Ana e Bruno", "Ana, Bruno e Carla"
-export function juntarNomes(nomes) {
+// "Ana", "Ana e Bruno", "Ana, Bruno e Carla"; a partir de "max + 1" nomes: "Ana, Bruno, Carla e mais 2".
+export function juntarNomes(nomes, max = 3) {
   const n = nomes.map(primeiroNome);
+  if (n.length > max) return n.slice(0, max).join(', ') + ` e mais ${n.length - max}`;
   return n.length <= 1 ? n.join('') : n.slice(0, -1).join(', ') + ' e ' + n[n.length - 1];
 }
 
@@ -81,7 +82,7 @@ export function mensagemParabens(nomeAluno, nomePersonal) {
   return `Feliz aniversário, ${primeiroNome(nomeAluno)}! 🎂🎉 Que o seu novo ano venha com muita saúde, energia e conquistas, dentro e fora do treino. Conte comigo nessa jornada! Um abraço, ${primeiroNome(nomePersonal)}`;
 }
 
-// Título e texto do aviso (notificação no celular e assunto do e-mail).
+// Título e texto da notificação no celular. Vários aniversariantes no mesmo dia: uma notificação só, com os nomes.
 export function textoDoAviso(nomes) {
   const titulo = nomes.length === 1
     ? `🎂 Hoje é aniversário de ${juntarNomes(nomes)}`

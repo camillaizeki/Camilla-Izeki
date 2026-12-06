@@ -28,7 +28,7 @@ export default {
     return env.ASSETS.fetch(request);
   },
 
-  // Agendamento diário (wrangler.jsonc, "triggers"): aviso de aniversário dos alunos no celular e por e-mail.
+  // Agendamento diário (wrangler.jsonc, "triggers"): aviso de aniversário dos alunos no celular.
   async scheduled(evento, env, ctx) {
     ctx.waitUntil(avisosDoDia(env, { agora: evento.scheduledTime }).then((r) => console.log('avisos do dia', JSON.stringify(r))));
   },

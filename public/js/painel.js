@@ -397,10 +397,8 @@ function cartaoAtivarPush() {
   );
 }
 
-// Aba Conta: os três canais do aviso de aniversário.
+// Aba Conta: o aviso de aniversário no app e no celular.
 function cartaoAvisos() {
-  const av = dados.avisos || { email: true, emailDisponivel: false };
-  const p = dados.personal;
   const textoPush = {
     ativo: 'Ligadas neste aparelho. O aviso chega às 8h do dia do aniversário.',
     inativo: 'Desligadas neste aparelho.',
@@ -408,13 +406,9 @@ function cartaoAvisos() {
     instalar: 'No iPhone, as notificações só chegam com o Renova.AI na tela de início. Coloque o app na tela de início e ative por lá.',
     indisponivel: 'Este navegador não mostra notificações. No Android, use o Chrome; no iPhone, abra pelo app na tela de início.',
   }[estadoPush || 'indisponivel'];
-  const email = el('input', {
-    type: 'checkbox', id: 'avisoEmail', checked: av.email,
-    onchange: (e) => agir(async () => { await api('conta/avisos', 'PUT', { email: e.target.checked }); }),
-  });
   return el('div', { class: 'cartao', style: 'gap: 12px' },
     el('h3', {}, '🎂 Aviso de aniversário'),
-    el('p', { class: 'pequeno suave' }, 'No dia do aniversário de um aluno, você fica sabendo de três jeitos. O aniversário fica no cadastro de cada aluno, e o aluno também pode informar no link de cadastro.'),
+    el('p', { class: 'pequeno suave' }, 'No dia do aniversário de um aluno, você fica sabendo de dois jeitos. O aniversário fica no cadastro de cada aluno, e o aluno também pode informar no link de cadastro.'),
     el('div', { class: 'coluna', style: 'gap: 4px' },
       el('p', { style: 'font-weight: 600' }, 'No app'),
       el('p', { class: 'pequeno suave' }, 'O aniversariante aparece em destaque no topo da tela Início o dia todo, com o botão de parabéns.')
@@ -428,10 +422,6 @@ function cartaoAvisos() {
         el('button', { class: 'botao claro menor', onclick: () => acaoPush(testarPush, 'Teste enviado. Ele chega em alguns segundos.') }, 'Enviar um teste'),
         el('button', { class: 'botao claro menor', onclick: () => acaoPush(desativarPush, 'Notificações desligadas neste aparelho.') }, 'Desligar')
       )
-    ),
-    el('div', { class: 'coluna', style: 'gap: 4px' },
-      el('label', { class: 'marca', for: 'avisoEmail' }, email, el('span', {}, el('strong', {}, 'E-mail'), el('br'), el('span', { class: 'pequeno suave' }, p.email))),
-      !av.emailDisponivel && el('p', { class: 'pequeno suave' }, 'O envio de e-mail está sendo ativado. Sua escolha já fica guardada.')
     )
   );
 }

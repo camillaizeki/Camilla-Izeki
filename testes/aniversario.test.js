@@ -49,6 +49,8 @@ test('datas de aniversário', () => {
   assert.deepEqual(aniversariantesDoDia(alunos, '2026-12-06').map((a) => a.id), [2, 1], 'inativo fica de fora');
   assert.deepEqual(proximosAniversarios(alunos, '2026-12-06').map((x) => [x.aluno.id, x.faltam]), [[4, 2]]);
   assert.equal(juntarNomes(['Ana Souza', 'Bruno Lima', 'Carla Dias']), 'Ana, Bruno e Carla');
+  assert.equal(juntarNomes(['Ana', 'Bruno', 'Carla', 'Davi', 'Eva']), 'Ana, Bruno, Carla e mais 2');
+  assert.equal(textoDoAviso(['Ana', 'Bruno', 'Carla', 'Davi', 'Eva']).titulo, '🎂 Hoje tem 5 aniversariantes: Ana, Bruno, Carla e mais 2');
   assert.equal(textoDoAviso(['Ana Souza']).titulo, '🎂 Hoje é aniversário de Ana');
   assert.equal(textoDoAviso(['Ana Souza', 'Bruno Lima']).titulo, '🎂 Hoje tem 2 aniversariantes: Ana e Bruno');
 });
@@ -129,15 +131,13 @@ function cliente(env) {
   return { chamar };
 }
 
-test('cadastro, aviso no celular e por e-mail no dia do aniversário', async () => {
+test('cadastro e aviso no celular no dia do aniversário', async () => {
   esquecerBanco();
   const enviados = []; // pedidos aos serviços de push
-  const emails = [];
   let respostaPush = 201;
   const env = {
     DB: bancoFalso(),
     PUSH_FETCH: async (url, opcoes) => { enviados.push({ url, opcoes }); return new Response(null, { status: respostaPush }); },
-    EMAIL_FETCH: async (url, opcoes) => { emails.push({ url, corpo: JSON.parse(opcoes.body), cabecalhos: opcoes.headers }); return new Response('{}', { status: 201 }); },
   };
   const { chamar } = cliente(env);
   await chamar('conta/criar', 'POST', { nome: 'Rafa Lima', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'rafa' });
@@ -156,7 +156,6 @@ test('cadastro, aviso no celular e por e-mail no dia do aniversário', async () 
   const porNome = Object.fromEntries(r.corpo.alunos.map((a) => [a.nome, a]));
   assert.equal(porNome['Ana Souza'].nascimento, mmddHoje);
   assert.equal(porNome['Bia Melo'].nascimento, '07-15');
-  assert.deepEqual(r.corpo.avisos, { email: true, emailDisponivel: false });
   await chamar(`alunos/${bia}`, 'PUT', { modo: 'mensal', valor: 20000, diaVenc: 5, nascimento: null });
   assert.equal((await chamar('painel')).corpo.alunos.find((a) => a.id === bia).nascimento, null);
 
@@ -188,36 +187,20 @@ test('cadastro, aviso no celular e por e-mail no dia do aniversário', async () 
   assert.equal(teste.opcoes.headers['Content-Encoding'], 'aes128gcm');
   assert.match(JSON.parse(await cel.decifrar(teste.opcoes.body)).titulo, /Avisos de aniversário ligados/);
 
-  // Rotina do dia: sem e-mail configurado, só a notificação
+  // Rotina do dia: dois aniversariantes viram uma notificação só, com os dois nomes
   let resumo = await avisosDoDia(env);
-  assert.equal(resumo.personais, 1);
-  assert.equal(resumo.notificacoes, 1);
-  assert.equal(resumo.emails, 0);
+  assert.deepEqual(resumo, { data: hoje, personais: 1, notificacoes: 1 });
+  assert.equal(enviados.length, 1);
   const aviso = JSON.parse(await cel.decifrar(enviados.pop().opcoes.body));
-  assert.equal(aviso.titulo, '🎂 Hoje tem 2 aniversariantes: Ana e Caio');
+  assert.equal(aviso.titulo, '🎂 Hoje tem 2 aniversariantes: Ana e Caio', 'inativo fica de fora');
   assert.equal(aviso.url, '/painel?aniversario=' + hoje);
 
-  // Rodando de novo no mesmo dia não repete a notificação; com o e-mail configurado, ele sai uma vez
-  env.BREVO_API_KEY = 'chave-teste';
-  env.EMAIL_REMETENTE = 'avisos@exemplo.com';
+  // Rodando de novo no mesmo dia não repete
   resumo = await avisosDoDia(env);
+  assert.equal(resumo.notificacoes, 0);
   assert.equal(enviados.length, 0);
-  assert.equal(resumo.emails, 1);
-  const email = emails.pop();
-  assert.equal(email.url, 'https://api.brevo.com/v3/smtp/email');
-  assert.equal(email.cabecalhos['api-key'], 'chave-teste');
-  assert.equal(email.corpo.sender.email, 'avisos@exemplo.com');
-  assert.deepEqual(email.corpo.to, [{ email: 'rafa@exemplo.com', name: 'Rafa Lima' }]);
-  assert.match(email.corpo.subject, /Ana e Caio/);
-  assert.match(email.corpo.htmlContent, /wa\.me\/5562911112222\?text=Feliz%20anivers/);
-  assert.doesNotMatch(email.corpo.htmlContent, /Carla/, 'inativo fica de fora');
-  assert.equal((await avisosDoDia(env)).emails, 0, 'um e-mail por dia');
-
-  // Personal desliga o e-mail
-  assert.equal((await chamar('conta/avisos', 'PUT', { email: 'sim' })).status, 400);
-  await chamar('conta/avisos', 'PUT', { email: false });
-  assert.equal((await chamar('painel')).corpo.avisos.email, false);
-  assert.deepEqual((await chamar('painel')).corpo.avisos, { email: false, emailDisponivel: true });
+  // Não existe mais aviso por e-mail
+  assert.equal((await chamar('conta/avisos', 'PUT', { email: true })).status, 404);
 
   // No dia seguinte, aparelho que não existe mais (410) sai da lista
   respostaPush = 410;
@@ -225,7 +208,6 @@ test('cadastro, aviso no celular e por e-mail no dia do aniversário', async () 
   resumo = await avisosDoDia(env);
   assert.equal(resumo.notificacoes, 0);
   assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM push_inscricoes').get().n, 0);
-  assert.equal(emails.length, 0, 'e-mail desligado');
 
   // Desinscrever
   respostaPush = 201;

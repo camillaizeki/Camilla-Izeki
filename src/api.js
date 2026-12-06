@@ -17,7 +17,7 @@ import { normalizarNome } from '../public/comprovante/extracao.js'; // a mesma r
 import { validarModelo, lerModelo, faltaNoModelo, montarProposta, planoDestacado, cpfValido, cpfMascarado } from '../public/js/proposta-modelo.js';
 import { validarNascimento } from '../public/js/aniversario.js';
 import { chavesVapid, enderecoValido } from '../lib/webpush.js';
-import { emailConfigurado, notificarPersonal } from '../lib/avisos.js';
+import { notificarPersonal } from '../lib/avisos.js';
 import { faltantes, ajustesDePausa, filtroDoAluno, resumoDoMes, situacaoMensalidade, vencimentoDe, rotuloMes, serieMensal, posicaoAtual, mesesFuturos, projecaoDoMes } from '../lib/mensalidades.js';
 
 const RESERVADOS = ['api', 'painel', 'aluno', 'convite', 'admin', 'renova', 'renovaai', 'privacidade', 'proposta', 'c', 'a', 'p'];
@@ -645,16 +645,7 @@ async function rotear(request, env, partes) {
     return json({ modalidades: d.modalidades });
   }
 
-  // --- Avisos de aniversário: notificação no celular e e-mail ---
-  // Liga ou desliga o aviso por e-mail. A notificação no celular é por aparelho (inscrição abaixo).
-  if (a === 'conta' && b === 'avisos' && metodo === 'PUT') {
-    const p = await personalLogado(request, db);
-    const d = await corpo(request);
-    if (typeof d.email !== 'boolean') throw new Falha('Escolha se quer o aviso por e-mail.');
-    await db.prepare('UPDATE personais SET aviso_email = ? WHERE id = ?').bind(d.email ? 1 : 0, p.id).run();
-    return json({ email: d.email });
-  }
-
+  // --- Aviso de aniversário: notificação no celular (uma inscrição por aparelho) ---
   if (a === 'notificacoes') {
     const p = await personalLogado(request, db, { livre: true });
     // Chave pública que o celular usa para se inscrever.
@@ -842,7 +833,6 @@ async function rotear(request, env, partes) {
     const propostas = (await db.prepare('SELECT * FROM propostas WHERE personal_id = ? ORDER BY id DESC LIMIT 100').bind(p.id).all()).results || [];
     return json({
       personal: personalPublico(p),
-      avisos: { email: p.aviso_email !== 0, emailDisponivel: emailConfigurado(env) },
       hoje: dataISO(hoje),
       mesAtual: rotuloMes(chaveMes(hoje.ano, hoje.mes)),
       resumo,
