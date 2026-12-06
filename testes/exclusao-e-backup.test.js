@@ -168,6 +168,26 @@ test('cópia de segurança: arquivo por semana, guarda as 8 mais recentes, sem s
   esquecerBanco();
 });
 
+test('cópia de segurança aparece na lista na hora, mesmo com a listagem do KV atrasada', async () => {
+  esquecerBanco();
+  const kv = kvFalso();
+  kv.list = async () => ({ keys: [], list_complete: true }); // como o KV logo depois de gravar
+  const env = { DB: bancoFalso(), BACKUPS: kv };
+  await cliente(env).chamar('conta/entrar', 'POST', { email: 'x@x.com', senha: 'x' }); // cria as tabelas
+  await fazerBackup(env, new Date('2026-12-06T21:00:00Z'));
+  let lista = await listarBackups(env);
+  assert.equal(lista.length, 1);
+  assert.equal(lista[0].data, '2026-12-06');
+  assert.ok(lista[0].tamanho > 0);
+  // Outra no mesmo dia substitui a do dia; em outro dia, entra uma nova
+  await fazerBackup(env, new Date('2026-12-06T22:00:00Z'));
+  await fazerBackup(env, new Date('2026-12-13T06:00:00Z'));
+  lista = await listarBackups(env);
+  assert.deepEqual(lista.map((b) => b.data), ['2026-12-13', '2026-12-06']);
+  assert.equal(lista[1].criadoEm, '2026-12-06T22:00:00.000Z');
+  esquecerBanco();
+});
+
 test('cópia de segurança sem o KV ligado: registra a falha para a administração ver', async () => {
   esquecerBanco();
   const env = { DB: bancoFalso() };
