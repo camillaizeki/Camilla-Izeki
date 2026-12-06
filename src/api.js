@@ -10,7 +10,8 @@ import {
 import {
   chamarMP, mpConfigurado, montarPreferencia, montarPix, dadosDoPix, montarRecorrente, statusRecorrenteDoMP, linkDoCheckout, avisoAutentico, ErroMP,
 } from '../lib/mercadopago.js';
-import { ANAMNESE, validarAnamnese, lerAnamnese, itensDaAnamnese } from '../lib/anamnese.js';
+import { ANAMNESE, validarAnamnese, lerAnamnese, itensDaAnamnese, retirarSaude } from '../lib/anamnese.js';
+import { dadosCompletos, csvAlunos, csvPagamentos } from '../lib/exportar.js';
 import { validarAgenda, lerAgenda, validarHorarios, montarAgenda, livresDaAgenda, conferirVagas, foraDaGrade } from '../lib/agenda.js';
 import { horariosDaGrade } from '../public/js/agenda.js';
 import { normalizarNome } from '../public/comprovante/extracao.js'; // a mesma regra de nomes do celular
@@ -25,6 +26,9 @@ const RESERVADOS = ['api', 'painel', 'aluno', 'convite', 'admin', 'renova', 'ren
 // O antigo @cf/meta/llama-3.1-8b-instruct foi desativado pela Cloudflare em 30/05/2026.
 const MODELOS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast'];
 const TRINTA_DIAS = 30 * 24 * 3600;
+// Versão dos termos de uso e da política de privacidade em vigor (data da publicação em /termos).
+// Ao publicar uma versão nova, troque aqui: quem aceitou a anterior aceita de novo no próximo acesso.
+export const VERSAO_TERMOS = '2026-12-06';
 
 class Falha extends Error {
   constructor(mensagem, status = 400, dados = {}) {
@@ -185,6 +189,7 @@ function personalPublico(p) {
     modalidadesDecidida: p.modalidades != null,
     proposta: lerModelo(p.proposta), // modelo da proposta (null: ainda não preencheu)
     assinatura: assinaturaPublica(p),
+    termosPendentes: p.termos_versao !== VERSAO_TERMOS, // precisa aceitar a versão em vigor
   };
 }
 
@@ -215,7 +220,9 @@ function propostaParaPainel(x, hoje) {
     situacao: situacaoProposta(x, hoje),
     plano, // plano sugerido (ou null)
     dia: conteudo.pagamento?.dia || null,
-    aceite: x.aceita_em ? { em: x.aceita_em, nome: x.aceite_nome, cpf: x.aceite_cpf, imagem: !!x.aceite_imagem } : null,
+    aceite: x.aceita_em
+      ? { em: x.aceita_em, nome: x.aceite_nome, cpf: x.aceite_cpf, imagem: !!x.aceite_imagem, imagemRetiradaEm: x.imagem_retirada_em || null }
+      : null,
   };
 }
 
@@ -568,14 +575,17 @@ async function rotear(request, env, partes) {
     if (!/^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(slug) || RESERVADOS.includes(slug)) {
       throw new Falha('O link pode ter letras, números e hífen, com 3 a 30 caracteres.');
     }
+    if (d.aceiteTermos !== true) throw new Falha('Para criar a conta, aceite os Termos de uso e a Política de privacidade.');
     const existe = await db.prepare('SELECT email, slug FROM personais WHERE email = ? OR slug = ?').bind(email, slug).first();
     if (existe) throw new Falha(existe.email === email ? 'Já existe uma conta com esse e-mail.' : 'Esse link já está em uso. Escolha outro.');
     const sal = aleatorio(16);
     const hash = await hashSenha(senha, sal);
     const criacao = new Date();
     const r = await db
-      .prepare("INSERT INTO personais (slug, nome, email, senha_hash, senha_sal, criado_em, plano, acesso_ate) VALUES (?, ?, ?, ?, ?, ?, 'teste', ?)")
-      .bind(slug, nome, email, hash, sal, criacao.toISOString(), inicioDoTeste(criacao, await configDoApp(db)))
+      .prepare(
+        "INSERT INTO personais (slug, nome, email, senha_hash, senha_sal, criado_em, plano, acesso_ate, termos_versao, termos_aceitos_em) VALUES (?, ?, ?, ?, ?, ?, 'teste', ?, ?, ?)"
+      )
+      .bind(slug, nome, email, hash, sal, criacao.toISOString(), inicioDoTeste(criacao, await configDoApp(db)), VERSAO_TERMOS, criacao.toISOString())
       .run();
     const id = r.meta.last_row_id;
     await db.batch(FRASES_PADRAO.map((f) => db.prepare("INSERT INTO frases (personal_id, texto, origem) VALUES (?, ?, 'padrao')").bind(id, f)));
@@ -607,6 +617,39 @@ async function rotear(request, env, partes) {
   if (a === 'conta' && b === 'recuperacao' && metodo === 'POST') {
     const p = await personalLogado(request, db, { livre: true });
     return json({ codigo: await trocarCodigo(db, p.id) });
+  }
+
+  // Aceite da versão em vigor dos termos (quem tinha conta antes dela, ou depois de uma atualização).
+  if (a === 'conta' && b === 'termos' && metodo === 'POST') {
+    const p = await personalLogado(request, db, { livre: true });
+    const d = await corpo(request);
+    if (d.aceite !== true) throw new Falha('Para continuar, aceite os Termos de uso e a Política de privacidade.');
+    const em = new Date().toISOString();
+    await db.prepare('UPDATE personais SET termos_versao = ?, termos_aceitos_em = ? WHERE id = ?').bind(VERSAO_TERMOS, em, p.id).run();
+    return json({ versao: VERSAO_TERMOS, aceitosEm: em });
+  }
+
+  // Exportação dos dados (portabilidade): funciona mesmo com o teste ou o plano vencido.
+  // ?formato=completo (JSON com tudo), alunos (CSV) ou pagamentos (CSV).
+  if (a === 'conta' && b === 'exportar' && metodo === 'GET') {
+    const p = await personalLogado(request, db, { livre: true });
+    const formato = new URL(request.url).searchParams.get('formato') || 'completo';
+    const hoje = dataISO(hojeBR());
+    // Mensalidades do mês em dia antes de exportar, como o painel faz ao abrir.
+    if (formato !== 'alunos') {
+      const alunos = (await db.prepare('SELECT * FROM alunos WHERE personal_id = ?').bind(p.id).all()).results || [];
+      for (const aluno of alunos) await estadoDoAluno(db, aluno);
+    }
+    const anexo = (conteudo, tipo, nome) =>
+      new Response(conteudo, {
+        headers: { 'content-type': tipo, 'content-disposition': `attachment; filename="${nome}"`, 'cache-control': 'no-store' },
+      });
+    if (formato === 'alunos') return anexo(await csvAlunos(db, p), 'text/csv; charset=utf-8', `renova-ai-alunos-${hoje}.csv`);
+    if (formato === 'pagamentos') return anexo(await csvPagamentos(db, p, hoje), 'text/csv; charset=utf-8', `renova-ai-pagamentos-${hoje}.csv`);
+    if (formato === 'completo') {
+      return anexo(JSON.stringify(await dadosCompletos(db, p), null, 2), 'application/json; charset=utf-8', `renova-ai-dados-${hoje}.json`);
+    }
+    throw new Falha('Formato de exportação desconhecido.');
   }
 
   if (a === 'admin') return rotasAdmin(request, env, db, partes.slice(1));
@@ -1022,6 +1065,13 @@ async function rotear(request, env, partes) {
       return json({ ok: true });
     }
 
+    // O aluno retirou a autorização de saúde: apaga as respostas de saúde da anamnese.
+    if (c === 'saude' && !d4 && metodo === 'DELETE') {
+      if (!lerAnamnese(aluno.anamnese)?.saude) throw new Falha('Este aluno não tem respostas de saúde guardadas.');
+      await db.prepare('UPDATE alunos SET anamnese = ? WHERE id = ?').bind(retirarSaude(aluno.anamnese), aluno.id).run();
+      return json({ ok: true });
+    }
+
     // Histórico de mensalidades do aluno.
     if (c === 'mensalidades' && !d4 && metodo === 'GET') {
       const { pagamentos } = await estadoDoAluno(db, aluno, hoje);
@@ -1258,6 +1308,15 @@ async function rotear(request, env, partes) {
     }
     if (b && !c && metodo === 'DELETE') {
       await db.prepare('DELETE FROM propostas WHERE id = ? AND personal_id = ?').bind(Number(b), p.id).run();
+      return json({ ok: true });
+    }
+    // O aluno retirou a autorização de uso de imagem dada no aceite.
+    if (b && c === 'imagem' && metodo === 'DELETE') {
+      const r = await db
+        .prepare('UPDATE propostas SET aceite_imagem = 0, imagem_retirada_em = ? WHERE id = ? AND personal_id = ? AND aceite_imagem = 1')
+        .bind(new Date().toISOString(), Number(b), p.id)
+        .run();
+      if (!r.meta.changes) throw new Falha('Esta proposta não tem autorização de imagem para retirar.');
       return json({ ok: true });
     }
   }

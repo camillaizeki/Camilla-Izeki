@@ -30,7 +30,7 @@ function cliente() {
 async function preparar(slug = 'rafa') {
   esquecerBanco();
   const chamar = cliente();
-  await chamar('conta/criar', 'POST', { nome: 'Rafael Andrade Lima', email: `${slug}@exemplo.com`, senha: 'senha-forte-1', slug });
+  await chamar('conta/criar', 'POST', { nome: 'Rafael Andrade Lima', email: `${slug}@exemplo.com`, senha: 'senha-forte-1', slug, aceiteTermos: true });
   const joao = (await chamar('alunos', 'POST', { nome: 'João Pedro Silva', whatsapp: '62991234567', valor: 25000, diaVenc: 5 })).corpo.id;
   const lucas = (await chamar('alunos', 'POST', { nome: 'Lucas Souza', whatsapp: '62991234568', valor: 25000, diaVenc: 10 })).corpo.id;
   const bia = (await chamar('alunos', 'POST', { nome: 'Bia Costa', whatsapp: '62991234569', modo: 'pacote', valor: 40000, pacoteAulas: 8 })).corpo.id;
@@ -143,7 +143,7 @@ test('validações e isolamento entre personais', async () => {
   // Outro personal (mesmo banco) não enxerga nem usa os alunos, comprovantes e pagadores do primeiro
   await chamar('comprovantes', 'POST', { ...base, chave, lembrarPagador: 'Maria Souza' });
   await chamar('conta/sair', 'POST', {});
-  await chamar('conta/criar', 'POST', { nome: 'Outra Pessoa', email: 'outra@exemplo.com', senha: 'senha-forte-1', slug: 'outra' });
+  await chamar('conta/criar', 'POST', { nome: 'Outra Pessoa', email: 'outra@exemplo.com', senha: 'senha-forte-1', slug: 'outra', aceiteTermos: true });
   assert.equal((await chamar('comprovantes', 'POST', { ...base, mes: somaMes(mesAtual, 1) })).status, 404);
   assert.equal((await chamar('comprovantes/verificar', 'POST', { chave })).corpo.duplicado, null);
   assert.deepEqual((await chamar('comprovantes')).corpo.pagadores, []);

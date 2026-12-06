@@ -23,7 +23,7 @@ test('personal que atende os dois: cadastro, agenda e financeiro separados', asy
   esquecerBanco();
   const env = { DB: bancoFalso() };
   const { chamar, sair, entrar } = cliente(env);
-  await chamar('conta/criar', 'POST', { nome: 'Rafa Lima', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'rafa' });
+  await chamar('conta/criar', 'POST', { nome: 'Rafa Lima', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'rafa', aceiteTermos: true });
   let r = await chamar('painel');
   assert.equal(r.corpo.personal.modalidades, 'presencial', 'quem já usa o app segue presencial');
   assert.equal(r.corpo.personal.modalidadesDecidida, false);
@@ -85,7 +85,7 @@ test('personal só online: sem agenda e sem espera no link de cadastro', async (
   esquecerBanco();
   const env = { DB: bancoFalso() };
   const { chamar, sair } = cliente(env);
-  await chamar('conta/criar', 'POST', { nome: 'Lia Online', email: 'lia@exemplo.com', senha: 'senha-forte-1', slug: 'lia' });
+  await chamar('conta/criar', 'POST', { nome: 'Lia Online', email: 'lia@exemplo.com', senha: 'senha-forte-1', slug: 'lia', aceiteTermos: true });
   await chamar('conta/modalidades', 'PUT', { modalidades: 'online' });
   // Mesmo sem decidir sobre a agenda, o link funciona: online não tem horário
   sair();

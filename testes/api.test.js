@@ -31,7 +31,7 @@ test('fluxo completo: personal, aluno, renovação, frases, foto e IA', async ()
   assert.equal((await chamar('painel')).status, 401);
 
   // Cria a conta
-  let r = await chamar('conta/criar', 'POST', { nome: 'Rafael Lima', email: 'Rafa@Exemplo.com', senha: 'senha-forte-1', slug: 'rafa' });
+  let r = await chamar('conta/criar', 'POST', { nome: 'Rafael Lima', email: 'Rafa@Exemplo.com', senha: 'senha-forte-1', slug: 'rafa', aceiteTermos: true });
   assert.equal(r.status, 200);
   assert.ok(cookie.startsWith('sessao='));
   const codigo = r.corpo.codigo;
@@ -41,8 +41,8 @@ test('fluxo completo: personal, aluno, renovação, frases, foto e IA', async ()
   assert.equal((await chamar('convite/rafa', 'POST', { nome: 'X', whatsapp: '62900001111', aceite: true })).status, 423);
   assert.equal((await chamar('conta/agenda/uso', 'PUT', { usa: true })).status, 400, 'sem grade não dá para ligar');
   assert.equal((await chamar('conta/agenda/uso', 'PUT', { usa: false })).corpo.usaAgenda, false);
-  assert.equal((await chamar('conta/criar', 'POST', { nome: 'Outro', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'outro' })).status, 400);
-  assert.equal((await chamar('conta/criar', 'POST', { nome: 'Outro', email: 'o@exemplo.com', senha: 'senha-forte-1', slug: 'api' })).status, 400);
+  assert.equal((await chamar('conta/criar', 'POST', { nome: 'Outro', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'outro', aceiteTermos: true })).status, 400);
+  assert.equal((await chamar('conta/criar', 'POST', { nome: 'Outro', email: 'o@exemplo.com', senha: 'senha-forte-1', slug: 'api', aceiteTermos: true })).status, 400);
 
   // Sai e entra de novo
   await chamar('conta/sair', 'POST', {});
@@ -268,7 +268,7 @@ test('fluxo completo: personal, aluno, renovação, frases, foto e IA', async ()
 
   // Outro personal não mexe no aluno do Rafa
   const cookieRafa = cookie;
-  await chamar('conta/criar', 'POST', { nome: 'Bia', email: 'bia@exemplo.com', senha: 'senha-forte-2', slug: 'bia' });
+  await chamar('conta/criar', 'POST', { nome: 'Bia', email: 'bia@exemplo.com', senha: 'senha-forte-2', slug: 'bia', aceiteTermos: true });
   assert.equal((await chamar('alunos/' + ana.id, 'DELETE')).status, 404);
   assert.equal((await chamar(`alunos/${ana.id}/mensalidades`)).status, 404);
   assert.equal((await chamar(`alunos/${ana.id}/mensalidades/${mesAtual}`, 'POST', { acao: 'pagar' })).status, 404);
@@ -340,7 +340,7 @@ test('entrada do Worker encaminha API, links bonitos e arquivos', async () => {
 });
 
 test('aceita vencimento no dia 31 e recusa dia 32', async () => {
-  await chamar('conta/criar', 'POST', { nome: 'Tina', email: 'tina@exemplo.com', senha: 'senha-forte-1', slug: 'tina' });
+  await chamar('conta/criar', 'POST', { nome: 'Tina', email: 'tina@exemplo.com', senha: 'senha-forte-1', slug: 'tina', aceiteTermos: true });
   const r = await chamar('alunos', 'POST', { nome: 'Lia', whatsapp: '62971234567', valor: 20000, diaVenc: 31 });
   assert.equal(r.status, 200);
   const r2 = await chamar('alunos', 'POST', { nome: 'Leo', whatsapp: '62971234568', valor: 20000, diaVenc: 32 });
