@@ -1,0 +1,73 @@
+# Documentação do Renova.AI
+
+Documentação integrada de negócio, requisitos, arquitetura e operação do **Renova.AI**, app para personal trainers controlarem alunos e mensalidades sem "cara de cobrança". Produzida a partir da análise integral do código (dezembro de 2026, banco na versão 15) e mantida a cada mudança — veja [Manutenção desta documentação](#manutenção-desta-documentação).
+
+> **Legenda usada em todos os documentos:** **[C]** comprovado no código · **[I]** inferido · **[V]** precisa de validação com o negócio.
+
+## Índice
+
+| # | Documento | Para quem | Conteúdo |
+|---|---|---|---|
+| 01 | [Visão de negócio](01-visao-negocio.md) | todos | problema, objetivos (OB), público, atores, processos, escopo, indicadores |
+| 02 | [Funcionalidades](02-funcionalidades.md) | negócio, analistas | F01–F26 com fluxos, exceções, regras e componentes |
+| 03 | [Requisitos](03-requisitos.md) | analistas, devs | RF, RNF, RI, implícitos e lacunas |
+| 04 | [Regras de negócio](04-regras-negocio.md) | negócio, devs | RN-01–RN-50 com implementação e teste |
+| 05 | [Matriz de rastreabilidade](05-matriz-rastreabilidade.md) | analistas, devs | objetivo → funcionalidade → requisito → regra → código → teste; análise de impacto |
+| 06 | [Arquitetura de software](06-arquitetura-software.md) | arquitetos, devs | AS-IS, tecnologias, diagramas C4, sequência, implantação, modelo de dados, decisões |
+| 07 | [Documentação técnica](07-documentacao-tecnica.md) | devs | módulos, funções, esquema do banco, como implementar com segurança |
+| 08 | [APIs e integrações](08-apis-integracoes.md) | devs | todos os endpoints, exemplos JSON, códigos, integrações externas |
+| 09 | [Inteligência artificial](09-inteligencia-artificial.md) | devs, gestão | IA de texto, leitura de comprovantes, probabilístico × determinístico |
+| 10 | [Manual do usuário](10-manual-usuario.md) | personal, aluno, administração | passo a passo, cenários, erros, perguntas frequentes |
+| 11 | [Instalação e operação](11-instalacao-operacao.md) | devs, operação | ambiente, segredos, deploy, monitoramento, recuperação |
+| 12 | [Testes e qualidade](12-testes-qualidade.md) | devs, QA | testes existentes, cobertura, lacunas, critérios |
+| 13 | [Segurança e governança](13-seguranca-governanca.md) | gestão, devs | dados, LGPD, acesso, auditoria, riscos |
+| 14 | [Diagnóstico e recomendações](14-diagnostico-recomendacoes.md) | gestão, arquitetos | débitos, riscos, TO-BE, prioridades |
+| 15 | [Glossário](15-glossario.md) | todos | termos de negócio e técnicos, siglas |
+| — | [Padrão de documentação](PADRAO-DOCUMENTACAO.md) | quem mantém | especificação que esta documentação segue |
+
+## Por onde começar
+
+- **Gestor ou sócio:** [01](01-visao-negocio.md) → [14](14-diagnostico-recomendacoes.md) → [13](13-seguranca-governanca.md).
+- **Personal ou suporte:** [10 Manual do usuário](10-manual-usuario.md).
+- **Novo desenvolvedor:** [06](06-arquitetura-software.md) → [11](11-instalacao-operacao.md) (rodar local) → [07](07-documentacao-tecnica.md) → [04](04-regras-negocio.md) → [05](05-matriz-rastreabilidade.md) → [12](12-testes-qualidade.md).
+- **Mudar uma regra:** ache o `RN-xx` em [04](04-regras-negocio.md), veja o impacto em [05 §5.2](05-matriz-rastreabilidade.md#52-análise-de-impacto-por-componente).
+
+## Identificadores e referências cruzadas
+
+| Prefixo | Onde é definido | Exemplo |
+|---|---|---|
+| OB-xx | [01 §1.3](01-visao-negocio.md#13-objetivos) | OB-01 controle de mensalidades |
+| Fxx | [02](02-funcionalidades.md) | [F13 Leitura de comprovantes](02-funcionalidades.md#f13) |
+| RF-xx, RNF-xx, RI-xx | [03](03-requisitos.md) | RF-21 baixa por comprovante |
+| RN-xx | [04](04-regras-negocio.md) | RN-47 comprovante só por hash |
+| DA-xx | [06 §6.12](06-arquitetura-software.md#612-decisões-arquiteturais-identificadas) | DA-07 OCR no celular |
+| S-xx | [13 §13.7](13-seguranca-governanca.md#137-vulnerabilidades-e-riscos-identificados) | S-01 limite de tentativas |
+| D-xx | [14](14-diagnostico-recomendacoes.md) | D-01 testes de tela |
+
+## Manutenção desta documentação
+
+**Regra do projeto:** toda alteração que mude comportamento, regra de negócio, API, banco de dados, tela, integração, configuração, segurança ou operação **atualiza esta documentação no mesmo pull request**, seguindo o [padrão](PADRAO-DOCUMENTACAO.md). A regra também está no `CLAUDE.md` da raiz do repositório.
+
+**O que atualizar, conforme a mudança:**
+
+| Mudou… | Atualize |
+|---|---|
+| Regra de cálculo, validação ou limite | [04](04-regras-negocio.md) (RN), [03](03-requisitos.md) (RF), [05](05-matriz-rastreabilidade.md), [12](12-testes-qualidade.md) |
+| Funcionalidade nova ou fluxo de tela | [02](02-funcionalidades.md), [10](10-manual-usuario.md), [03](03-requisitos.md), [05](05-matriz-rastreabilidade.md) |
+| Rota, corpo ou resposta da API | [08](08-apis-integracoes.md), [07](07-documentacao-tecnica.md) |
+| Tabela ou coluna do banco / nova versão em `CONVERSOES` | [07 §7.1](07-documentacao-tecnica.md#71-libbancojs--estrutura-do-banco), [06 §6.4.10](06-arquitetura-software.md#6410-modelo-de-dados), versão citada neste README |
+| Integração, segredo ou variável | [08 §8.3](08-apis-integracoes.md#83-integrações-externas), [11 §11.4](11-instalacao-operacao.md#114-variáveis-de-ambiente-e-segredos) |
+| IA (modelos, prompts) ou leitura de comprovantes | [09](09-inteligencia-artificial.md) |
+| Dados pessoais, consentimento, retenção, acesso | [13](13-seguranca-governanca.md) e, se for o caso, `public/privacidade.html` e `VERSAO_TERMOS` |
+| Arquitetura, módulo novo, dependência | [06](06-arquitetura-software.md), [07](07-documentacao-tecnica.md) |
+| Testes | [12](12-testes-qualidade.md) (contagem e cobertura) |
+| Débito resolvido ou risco novo | [14](14-diagnostico-recomendacoes.md) |
+| Termo novo | [15](15-glossario.md) |
+
+**Checklist do pull request:** identificadores novos seguem a numeração existente (nunca reutilize um número removido; marque como "Removido"); referências a arquivos e funções conferidas no código; diagramas Mermaid válidos; links entre documentos funcionando; contagem de testes atualizada.
+
+## Histórico
+
+| Data | Mudança |
+|---|---|
+| 06/12/2026 | Criação da documentação completa (estado após os PRs #28 e #29) |

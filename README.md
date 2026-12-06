@@ -1,5 +1,7 @@
 # Renova.AI
 
+> Documentação completa (negócio, requisitos, arquitetura, API, manuais): [`docs/`](docs/README.md).
+
 Renovação de mensalidade para personal trainers, sem cara de cobrança.
 O aluno acompanha uma trilha de meses de treino, desbloqueia cada mês por Pix e compartilha a conquista.
 O personal acompanha tudo em um painel e envia lembretes pelo próprio WhatsApp.
@@ -40,7 +42,7 @@ O personal acompanha tudo em um painel e envia lembretes pelo próprio WhatsApp.
 - **IA:** sugere frases para a arte e reescreve o lembrete. O personal sempre aprova antes.
 - **App na tela de início:** o painel é um PWA. No celular, o personal vê um aviso para colocar o Renova.AI na tela de início. No Android há um botão de instalar; no iPhone, o passo a passo do Safari. Nada passa pela App Store ou pelo Google Play. O "Agora não" esconde o aviso por 7 dias, e a opção continua na aba Conta.
 
-- **Assinatura do app:** cada personal ganha 7 dias de teste grátis. Depois, o painel trava e mostra os planos: mensal (R$ 24,90), trimestral (R$ 67,90), semestral (R$ 119,90) ou anual (R$ 199,00), com 5% de desconto no Pix. O Pix aparece na tela do app (QR Code e copia e cola). No cartão, o personal escolhe entre renovação automática (cartão digitado no formulário seguro do Mercado Pago dentro do app, cobrado de novo a cada período até cancelar na aba Conta) ou parcelado sem renovação (até o número de meses do plano, juros por conta de quem paga). O acesso libera sozinho e os dias que ainda restam são somados. Com o painel travado, os alunos e os links continuam funcionando.
+- **Assinatura do app:** cada personal ganha 7 dias de teste grátis. Depois, o painel trava e mostra os planos: mensal (R$ 24,90), trimestral (R$ 67,90), semestral (R$ 119,90) ou anual (R$ 199,00), com 5% de desconto no Pix. O Pix aparece na tela do app (QR Code e copia e cola). No cartão, a assinatura é com renovação automática (cartão digitado no formulário seguro do Mercado Pago dentro do app, cobrado de novo a cada período até cancelar na aba Conta). O cartão parcelado sem renovação (até o número de meses do plano, juros por conta de quem paga) só aparece quando a renovação não está disponível (sem `MP_PUBLIC_KEY`) ou quando o personal já tem uma renovação ativa. O acesso libera sozinho e os dias que ainda restam são somados. Com o painel travado, os alunos e os links continuam funcionando. Se o Mercado Pago avisar estorno total ou contestação no cartão, o app tira sozinho o período que aquele pagamento tinha liberado (devolução parcial não muda nada).
 - **Administração (`/admin`):** resumo com receita do mês, receita recorrente, conversão do teste e gráfico de 12 meses; lista de usuários com situação, alunos e total pago; ajustes de acesso (somar dias, data final, cortesia, suspender), pagamento recebido por fora, código de recuperação de senha; lista de pagamentos com conferência no Mercado Pago; e configuração de preços, dias de teste, desconto no Pix e parcelas.
 
 O pagamento entre aluno e personal continua fora do app (Pix direto). Só a assinatura do personal passa pelo Mercado Pago.
