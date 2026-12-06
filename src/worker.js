@@ -2,6 +2,7 @@
 // Arquivos de public/ são servidos direto; o que não for arquivo cai aqui.
 import { atenderApi } from './api.js';
 import { entregarPagina } from '../lib/pagina.js';
+import { avisosDoDia } from '../lib/avisos.js';
 
 export default {
   async fetch(request, env) {
@@ -25,5 +26,10 @@ export default {
     }
 
     return env.ASSETS.fetch(request);
+  },
+
+  // Agendamento diário (wrangler.jsonc, "triggers"): aviso de aniversário dos alunos no celular.
+  async scheduled(evento, env, ctx) {
+    ctx.waitUntil(avisosDoDia(env, { agora: evento.scheduledTime }).then((r) => console.log('avisos do dia', JSON.stringify(r))));
   },
 };

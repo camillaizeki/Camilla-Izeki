@@ -15,6 +15,9 @@ import { validarAgenda, lerAgenda, validarHorarios, montarAgenda, livresDaAgenda
 import { horariosDaGrade } from '../public/js/agenda.js';
 import { normalizarNome } from '../public/comprovante/extracao.js'; // a mesma regra de nomes do celular
 import { validarModelo, lerModelo, faltaNoModelo, montarProposta, planoDestacado, cpfValido, cpfMascarado } from '../public/js/proposta-modelo.js';
+import { validarNascimento } from '../public/js/aniversario.js';
+import { chavesVapid, enderecoValido } from '../lib/webpush.js';
+import { notificarPersonal } from '../lib/avisos.js';
 import { faltantes, ajustesDePausa, filtroDoAluno, resumoDoMes, situacaoMensalidade, vencimentoDe, rotuloMes, serieMensal, posicaoAtual, mesesFuturos, projecaoDoMes } from '../lib/mensalidades.js';
 
 const RESERVADOS = ['api', 'painel', 'aluno', 'convite', 'admin', 'renova', 'renovaai', 'privacidade', 'proposta', 'c', 'a', 'p'];
@@ -53,6 +56,15 @@ function texto(valor, min, max, nomeCampo) {
   const t = String(valor ?? '').trim();
   if (t.length < min || t.length > max) throw new Falha(`Confira o campo ${nomeCampo}.`);
   return t;
+}
+
+// Aniversário enviado pelo painel ou pelo convite ("MM-DD" ou { dia, mes }); vazio vira null.
+function lerNascimento(valor) {
+  try {
+    return validarNascimento(valor);
+  } catch (e) {
+    throw new Falha(e.message);
+  }
 }
 
 function inteiro(valor, min, max, nomeCampo) {
@@ -410,6 +422,7 @@ function alunoParaPainel(a, pagamentos, pausas, hoje, pacotes = [], aulas = []) 
     abertas,
     modo: ehPacote ? 'pacote' : 'mensal',
     anamnese: lerAnamnese(a.anamnese),
+    nascimento: a.nascimento || null, // aniversário "MM-DD"
     ...(ehPacote && {
       situacao: pac.situacao,
       // Mensalidade antiga ainda em aberto (de antes de mudar para pacote) pesa mais que o pacote.
@@ -632,6 +645,53 @@ async function rotear(request, env, partes) {
     return json({ modalidades: d.modalidades });
   }
 
+  // --- Aviso de aniversário: notificação no celular (uma inscrição por aparelho) ---
+  if (a === 'notificacoes') {
+    const p = await personalLogado(request, db, { livre: true });
+    // Chave pública que o celular usa para se inscrever.
+    if (b === 'chave' && metodo === 'GET') return json({ chave: (await chavesVapid(env, db)).publica });
+    // Este aparelho passa a receber os avisos (ou deixa de receber).
+    if (!b && (metodo === 'POST' || metodo === 'DELETE')) {
+      const d = await corpo(request);
+      const endpoint = String(d.endpoint || '');
+      if (metodo === 'DELETE') {
+        await db.prepare('DELETE FROM push_inscricoes WHERE endpoint = ? AND personal_id = ?').bind(endpoint, p.id).run();
+        return json({ ok: true });
+      }
+      const p256dh = String(d.keys?.p256dh || '');
+      const auth = String(d.keys?.auth || '');
+      if (!enderecoValido(endpoint) || !/^[\w-]{80,100}$/.test(p256dh) || !/^[\w-]{16,32}$/.test(auth)) {
+        throw new Falha('Este navegador não aceitou as notificações. Tente pelo app na tela de início.');
+      }
+      const aparelho = String(d.aparelho || '').slice(0, 60) || null;
+      const total = await db.prepare('SELECT COUNT(*) AS n FROM push_inscricoes WHERE personal_id = ? AND endpoint != ?').bind(p.id, endpoint).first();
+      // Cada aparelho guarda uma inscrição; acima de 10, sai a mais antiga.
+      const limpar = total.n >= 10
+        ? [db.prepare('DELETE FROM push_inscricoes WHERE id = (SELECT id FROM push_inscricoes WHERE personal_id = ? ORDER BY id LIMIT 1)').bind(p.id)]
+        : [];
+      await db.batch([
+        ...limpar,
+        db.prepare(
+          'INSERT INTO push_inscricoes (personal_id, endpoint, p256dh, auth, aparelho, criado_em) VALUES (?, ?, ?, ?, ?, ?) ' +
+            'ON CONFLICT (endpoint) DO UPDATE SET personal_id = excluded.personal_id, p256dh = excluded.p256dh, auth = excluded.auth, aparelho = excluded.aparelho'
+        ).bind(p.id, endpoint, p256dh, auth, aparelho, new Date().toISOString()),
+      ]);
+      return json({ ok: true });
+    }
+    // Notificação de teste, para o personal ver como o aviso chega.
+    if (b === 'teste' && metodo === 'POST') {
+      const r = await notificarPersonal(env, db, p.id, {
+        titulo: '🎂 Avisos de aniversário ligados',
+        corpo: 'No dia do aniversário de um aluno, o aviso chega assim, às 8h.',
+        url: '/painel',
+        tag: 'teste',
+      });
+      if (!r.aparelhos) throw new Falha('Ative as notificações neste aparelho primeiro.');
+      if (!r.enviadas) throw new Falha('Não consegui enviar agora. Desative e ative as notificações de novo.', 502);
+      return json(r);
+    }
+  }
+
   // Usa ou não usa a agenda. "Não uso" libera o painel e o link de cadastro deixa de pedir horário.
   // Voltar a usar precisa de uma grade já salva (senão o personal monta a agenda, que já liga o uso).
   if (a === 'conta' && b === 'agenda' && partes[2] === 'uso' && metodo === 'PUT') {
@@ -851,12 +911,13 @@ async function rotear(request, env, partes) {
     if (total.n >= 500) throw new Falha('Você chegou ao limite de 500 alunos.');
     const base = mesesBase(mesInicio, mesCadastro, mesControle, 0);
     const modalidade = lerModalidade(d, p);
+    const nascimento = lerNascimento(d.nascimento);
     const r = await db
       .prepare(
-        'INSERT INTO alunos (personal_id, token, nome, whatsapp, mes_inicio, data_inicio, meses_pausa, base_meses, seq_base, mes_cadastro, mes_controle, status, valor, dia_venc, modo, pacote_aulas, criado_em, modalidade) ' +
-          "VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'ativo', ?, ?, ?, ?, ?, ?)"
+        'INSERT INTO alunos (personal_id, token, nome, whatsapp, mes_inicio, data_inicio, meses_pausa, base_meses, seq_base, mes_cadastro, mes_controle, status, valor, dia_venc, modo, pacote_aulas, criado_em, modalidade, nascimento) ' +
+          "VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'ativo', ?, ?, ?, ?, ?, ?, ?)"
       )
-      .bind(p.id, aleatorio(12), nome, whats, mesInicio, dataInicio, base, base, mesCadastro, mesControle, valor, dia, modo, pacoteAulas, new Date().toISOString(), modalidade)
+      .bind(p.id, aleatorio(12), nome, whats, mesInicio, dataInicio, base, base, mesCadastro, mesControle, valor, dia, modo, pacoteAulas, new Date().toISOString(), modalidade, nascimento)
       .run();
     const id = r.meta.last_row_id;
     if (modo === 'pacote' && d.pacotePago) await db.batch(comandosPacote(db, id, pacoteAulas, valor, dataISO(hoje)));
@@ -883,6 +944,7 @@ async function rotear(request, env, partes) {
       const { modo, valor, pacoteAulas, dia } = lerCobranca(d, aluno);
       const status = d.status === 'inativo' ? 'inativo' : 'ativo';
       const modalidade = lerModalidade(d, p, aluno);
+      const nascimento = d.nascimento === undefined ? aluno.nascimento : lerNascimento(d.nascimento);
       let dataInicio = aluno.data_inicio;
       if (d.dataInicio !== undefined) dataInicio = d.dataInicio ? dataValida(d.dataInicio, 'data de início') : null;
       if (dataInicio && dataInicio > dataISO(hoje)) throw new Falha('A data de início não pode ser no futuro.');
@@ -915,9 +977,9 @@ async function rotear(request, env, partes) {
       await db.batch([
         db
           .prepare(
-            'UPDATE alunos SET nome = ?, whatsapp = ?, data_inicio = ?, mes_inicio = ?, valor = ?, dia_venc = ?, base_meses = ?, seq_base = ?, mes_controle = ?, gerar_desde = ?, status = ?, modo = ?, pacote_aulas = ?, modalidade = ? WHERE id = ?'
+            'UPDATE alunos SET nome = ?, whatsapp = ?, data_inicio = ?, mes_inicio = ?, valor = ?, dia_venc = ?, base_meses = ?, seq_base = ?, mes_controle = ?, gerar_desde = ?, status = ?, modo = ?, pacote_aulas = ?, modalidade = ?, nascimento = ? WHERE id = ?'
           )
-          .bind(nome, whats, dataInicio, mesInicio, valor, dia, base, seqBase, mesControle, gerarDesde, status, modo, pacoteAulas, modalidade, aluno.id),
+          .bind(nome, whats, dataInicio, mesInicio, valor, dia, base, seqBase, mesControle, gerarDesde, status, modo, pacoteAulas, modalidade, nascimento, aluno.id),
         // Mensalidades ainda dentro do prazo acompanham o novo valor e o novo dia.
         ...(modo === 'mensal'
           ? [db
@@ -1388,6 +1450,7 @@ async function rotear(request, env, partes) {
       }
       const pausa = d.mesesPausa ? inteiro(d.mesesPausa, 0, 600, 'meses de pausa') : 0;
       const diaAluno = d.diaVenc ? inteiro(d.diaVenc, 1, 31, 'dia do vencimento') : null; // sugestão do aluno; o personal confirma
+      const nascimento = lerNascimento(d.nascimento); // opcional: o personal é lembrado no dia
       const total = await db.prepare('SELECT COUNT(*) AS n FROM alunos WHERE personal_id = ?').bind(p.id).first();
       if (total.n >= 500) throw new Falha('Este personal chegou ao limite de alunos. Fale com ele.');
       const base = mesesBase(mesInicio, mesCadastro, mesCadastro, pausa); // o mês do cadastro conta quando for pago
@@ -1403,11 +1466,11 @@ async function rotear(request, env, partes) {
       await db.batch([
         db
           .prepare(
-            'INSERT INTO alunos (personal_id, token, nome, whatsapp, mes_inicio, data_inicio, meses_pausa, base_meses, seq_base, mes_cadastro, status, valor, dia_venc, criado_em, anamnese, ja_treina, modalidade) ' +
-              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'novo', ?, ?, ?, ?, ?, ?)"
+            'INSERT INTO alunos (personal_id, token, nome, whatsapp, mes_inicio, data_inicio, meses_pausa, base_meses, seq_base, mes_cadastro, status, valor, dia_venc, criado_em, anamnese, ja_treina, modalidade, nascimento) ' +
+              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'novo', ?, ?, ?, ?, ?, ?, ?)"
           )
           .bind(p.id, token, nome, whats, mesInicio, mesInicio ? mesInicio + '-01' : null, pausa, base, pausa > 0 ? 0 : base, mesCadastro, null, diaAluno, new Date().toISOString(), anamnese,
-            tipo ? (tipo === 'ja_treina' ? 1 : 0) : null, modalidade),
+            tipo ? (tipo === 'ja_treina' ? 1 : 0) : null, modalidade, nascimento),
         ...horarios,
         ...vinculo,
       ]);

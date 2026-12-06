@@ -1,6 +1,7 @@
 // Tela de convite: o aluno se cadastra pelo link do personal (/c/<link>).
 import { api, el, campo, montar, mascararWhats, formatarWhats } from './comum.js';
 import { DIAS, ORDEM_DIAS, rotuloHora, chaveHorario, resumoHorarios } from './agenda.js';
+import { campoAniversario } from './campo-aniversario.js';
 
 const slug = decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
 let personal = null;
@@ -22,7 +23,8 @@ const modalidadeFinal = () => (modalidadesPersonal === 'ambos' ? modalidadeAluno
 let passos = []; // 'horarios' e/ou o índice de cada bloco da anamnese
 const escolhidos = new Set(); // horários escolhidos ("dia-hora")
 let etapa = 0; // 0 = dados básicos; 1..n = posição em "passos"
-let basicos = null; // { nome, whats, desde, dia } guardados ao sair da etapa 0
+let basicos = null; // { nome, whats, desde, dia, nasc } guardados ao sair da etapa 0
+let campoNasc = null; // aniversário (dia e mês), opcional
 const respostas = {};
 const detalhes = {};
 let pularSaude = false;
@@ -47,7 +49,14 @@ function foto() {
 function continuar(evento) {
   evento.preventDefault();
   const f = evento.target;
-  basicos = { nome: f.nome.value, whats: f.whats.value, desde: tipoAluno === 'ja_treina' ? f.desde.value : '', dia: f.dia.value };
+  const nasc = campoNasc.ler();
+  basicos = { nome: f.nome.value, whats: f.whats.value, desde: tipoAluno === 'ja_treina' ? f.desde.value : '', dia: f.dia.value, nasc: nasc.valor ?? '' };
+  if (nasc.erro) {
+    erro = nasc.erro;
+    desenhar(basicos);
+    document.querySelector('.erro')?.scrollIntoView({ block: 'center' });
+    return;
+  }
   if (modalidadesPersonal === 'ambos' && !modalidadeAluno) {
     erro = 'Conte se o seu treino é presencial ou online.';
     desenhar(basicos);
@@ -77,6 +86,7 @@ async function enviar() {
       mesInicio: basicos.desde || null,
       mesesPausa: basicos.desde && temPausa ? mesesParado : 0,
       diaVenc: basicos.dia ? Number(basicos.dia) : null,
+      nascimento: basicos.nasc || null,
       aceite: true,
       proposta: propostaOrigem || undefined,
       anamnese: roteiro.length ? { respostas, detalhes, pularSaude, consentimentoSaude } : undefined,
@@ -295,7 +305,11 @@ function desenharEtapa() {
 }
 
 function desenhar(anterior) {
-  const valores = anterior || { nome: '', whats: '', desde: '', dia: '' };
+  const valores = anterior || { nome: '', whats: '', desde: '', dia: '', nasc: '' };
+  campoNasc = campoAniversario('c', valores.nasc || null, {
+    rotulo: 'Seu aniversário (opcional)',
+    dica: `Para ${personal.nome} lembrar do seu dia. Não pedimos o ano.`,
+  });
 
   // Pergunta de pausa: só aparece depois que a pessoa diz desde quando treina,
   // porque serve apenas para descontar da contagem os meses sem treino.
@@ -387,6 +401,7 @@ function desenhar(anterior) {
     el('form', { class: 'coluna cresce', style: 'gap: 14px', onsubmit: continuar },
       campo('Seu nome', { id: 'nome', name: 'nome', type: 'text', required: true, autocomplete: 'name', value: valores.nome }),
       campo('Seu WhatsApp', { id: 'whats', name: 'whats', type: 'tel', required: true, autocomplete: 'tel', placeholder: '(62) 900000000', value: valores.whats }),
+      campoNasc.no,
       perguntaModalidade,
       perguntaTipo,
       campoDesde,

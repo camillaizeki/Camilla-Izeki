@@ -10,7 +10,7 @@ let pedido = null; // evento beforeinstallprompt guardado para usar no toque do 
 let redesenhar = () => {};
 
 const ua = navigator.userAgent;
-const ehIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export const ehIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const ehAndroid = /Android/i.test(ua);
 // Navegadores dentro de outros apps (Instagram, Facebook etc.) não deixam instalar.
 const dentroDeApp = /Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(ua);
