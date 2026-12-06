@@ -10,6 +10,7 @@ let resumo = null;
 let usuarios = null;
 let pagamentos = null;
 let config = null;
+let backups = null; // cópias de segurança (aba Configuração)
 let aberto = null; // id do usuário aberto
 let codigo = null; // { nome, email, codigo } recém-gerado
 let busca = '';
@@ -60,7 +61,7 @@ async function carregarAba(nome = aba) {
   if (nome === 'resumo') resumo = await api('admin/resumo');
   if (nome === 'usuarios') usuarios = (await api('admin/usuarios')).usuarios;
   if (nome === 'pagamentos' || (nome === 'usuarios' && aberto)) pagamentos = (await api('admin/pagamentos' + (incluirNaoConcluidos ? '?todos=1' : ''))).pagamentos;
-  if (nome === 'config') config = await api('admin/config');
+  if (nome === 'config') [config, backups] = await Promise.all([api('admin/config'), api('admin/backups')]);
 }
 
 // Executa uma ação, recarrega a aba e mostra erro ou aviso.
@@ -179,6 +180,7 @@ function abaResumo() {
       numero('Manual no mês', reais(r.receita.porMetodo.manual)),
       numero('Conversão do teste', r.conversao == null ? '—' : r.conversao + '%', null, 'Dos que terminaram o teste, quantos pagaram')
     ),
+    avisoBackup(r.backup),
     el('div', { class: 'cartao' }, el('h3', {}, 'Receita dos últimos 12 meses'), grafico(r.receita.serie)),
     el('h2', {}, 'Usuários'),
     el('div', { class: 'grade-numeros' },
@@ -204,7 +206,69 @@ function abaResumo() {
         : el('p', { class: 'suave' }, 'Nenhum plano vence nesta semana.'),
       r.terminandoTeste > 0 && el('p', { class: 'pequeno suave' }, `${r.terminandoTeste} teste(s) grátis terminam em até 2 dias.`)
     ),
+    cartaoExclusoes(r.exclusoes),
   ];
+}
+
+// Contas que os próprios personais apagaram (o registro guarda só o mínimo).
+function cartaoExclusoes(x) {
+  if (!x) return null;
+  return el('div', { class: 'cartao' },
+    el('div', { class: 'linha entre' },
+      el('h3', {}, 'Contas excluídas'),
+      el('span', { class: 'chip ' + (x.ultimos30 ? 'forte' : 'neutro') }, `${x.ultimos30} em 30 dias · ${x.total} no total`)
+    ),
+    x.recentes.length
+      ? el('div', { class: 'tabela-rolagem' },
+        el('table', { class: 'tabela' },
+          el('thead', {}, el('tr', {}, ['Excluída em', 'Personal', 'Situação', 'Alunos', 'Usou desde', 'Motivo'].map((t) => el('th', { class: t === 'Alunos' ? 'num' : null }, t)))),
+          el('tbody', {}, x.recentes.map((c) => el('tr', {},
+            el('td', {}, dataHoraBR(c.em)),
+            el('td', {}, c.nome || '—', el('br'), el('span', { class: 'pequeno suave' }, c.email || '')),
+            el('td', {}, chip(SITUACAO[c.situacao] || ['neutro', c.situacao || '—']), c.plano && c.plano !== 'teste' ? el('p', { class: 'pequeno suave' }, PLANO[c.plano] || c.plano) : null),
+            el('td', { class: 'num' }, String(c.alunos)),
+            el('td', {}, dataBR(c.criadaEm)),
+            el('td', {}, c.motivo || el('span', { class: 'suave' }, 'Não informou'), c.detalhe ? el('p', { class: 'pequeno suave' }, c.detalhe) : null)
+          )))
+        ))
+      : el('p', { class: 'suave' }, 'Nenhuma conta foi excluída.'),
+    el('p', { class: 'pequeno suave' }, 'Os dados da conta e dos alunos foram apagados. Ficam só o primeiro nome, o e-mail mascarado e estes números; os pagamentos da assinatura continuam na aba Pagamentos.')
+  );
+}
+
+// No Resumo, só aparece quando a cópia de segurança semanal precisa de atenção.
+function avisoBackup(b) {
+  if (!b) return null;
+  const dias = b.ultimo ? (Date.now() - Date.parse(b.ultimo.em)) / 86400000 : null;
+  let texto = '';
+  if (!b.configurado) texto = 'As cópias de segurança não estão ligadas (falta o KV "BACKUPS").';
+  else if (b.ultimo && !b.ultimo.ok) texto = `A última cópia de segurança falhou (${dataHoraBR(b.ultimo.em)}): ${b.ultimo.erro}`;
+  else if (dias != null && dias > 8) texto = `A última cópia de segurança tem ${Math.floor(dias)} dias.`;
+  if (!texto) return null;
+  return el('div', { class: 'aviso' }, texto + ' ', el('button', { class: 'link', style: 'min-height: 0', onclick: () => trocarAba('config') }, 'Ver cópias'));
+}
+
+function cartaoBackups() {
+  if (!backups) return null;
+  const u = backups.ultimo;
+  const kb = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+  return el('div', { class: 'cartao' },
+    el('h3', {}, 'Cópias de segurança'),
+    el('p', { class: 'pequeno suave' }, `Todo domingo, às 3h, o app guarda uma cópia do banco inteiro. Cada semana vira um arquivo novo; ficam as ${backups.manter} mais recentes. Além disso, a Cloudflare permite voltar o banco a qualquer minuto dos últimos 7 dias.`),
+    !backups.configurado && el('p', { class: 'aviso' }, 'O armazenamento das cópias (KV "BACKUPS") ainda não está ligado.'),
+    u && el('p', { class: 'pequeno' }, u.ok ? `Última cópia: ${dataHoraBR(u.em)}.` : `A última tentativa falhou em ${dataHoraBR(u.em)}: ${u.erro}`),
+    backups.backups.length
+      ? el('div', { class: 'coluna', style: 'gap: 6px' }, backups.backups.map((b) => el('div', { class: 'linha entre' },
+        el('span', {}, `${dataBR(b.criadoEm || b.data + 'T12:00:00Z')}`, el('span', { class: 'pequeno suave' }, b.tamanho ? ` · ${kb(b.tamanho)} · ${b.linhas} registros` : '')),
+        el('a', { class: 'link', href: '/api/admin/backups/' + b.data, download: '' }, 'Baixar')
+      )))
+      : backups.configurado && el('p', { class: 'suave' }, 'Nenhuma cópia ainda. A primeira sai no próximo domingo, ou faça uma agora.'),
+    backups.configurado && el('button', {
+      class: 'botao claro menor',
+      onclick: () => agir(async () => { await api('admin/backups', 'POST', {}); backups = await api('admin/backups'); }, 'Cópia feita.'),
+    }, 'Fazer uma cópia agora'),
+    el('p', { class: 'pequeno suave' }, 'Para restaurar uma cópia, siga o passo a passo do README do projeto (scripts/restaurar-backup.mjs).')
+  );
 }
 
 // ---------- Usuários ----------
@@ -378,7 +442,9 @@ function tabelaPagamentos(lista, comUsuario = true) {
       el('tbody', {}, lista.map((g) =>
         el('tr', {},
           el('td', {}, dataHoraBR(g.aprovadoEm || g.criadoEm)),
-          comUsuario && el('td', {}, el('button', { class: 'link', style: 'min-height: 0; text-align: left', onclick: () => abrirUsuario(g.personal.id) }, g.personal.nome), el('br'), el('span', { class: 'pequeno suave' }, g.personal.email)),
+          comUsuario && el('td', {}, g.personal?.excluida
+            ? el('span', { class: 'suave' }, 'Conta excluída')
+            : [el('button', { class: 'link', style: 'min-height: 0; text-align: left', onclick: () => abrirUsuario(g.personal.id) }, g.personal.nome), el('br'), el('span', { class: 'pequeno suave' }, g.personal.email)]),
           el('td', {}, PLANO[g.plano] || g.plano),
           el('td', {}, METODO[g.metodo] || g.metodo, g.parcelas > 1 ? el('span', { class: 'pequeno suave' }, ` ${g.parcelas}x`) : null),
           el('td', { class: 'num' }, reais(g.valor)),
@@ -466,6 +532,7 @@ function abaConfig() {
         'Na Cloudflare, em Settings > Variables and Secrets, cadastre: MP_ACCESS_TOKEN (Access Token de produção), MP_PUBLIC_KEY (Public Key de produção) e MP_WEBHOOK_SECRET (assinatura secreta dos webhooks). ' +
         `O endereço dos avisos é ${location.origin}/api/assinatura/webhook, com os eventos "Pagamentos (legacy)" e "Planos e assinaturas".`)
     ),
+    cartaoBackups(),
   ];
 }
 

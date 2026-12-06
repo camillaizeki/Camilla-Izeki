@@ -3,6 +3,9 @@
 import { atenderApi } from './api.js';
 import { entregarPagina } from '../lib/pagina.js';
 import { avisosDoDia } from '../lib/avisos.js';
+import { fazerBackup } from '../lib/backup.js';
+
+const CRON_BACKUP = '0 6 * * 0'; // wrangler.jsonc
 
 export default {
   async fetch(request, env) {
@@ -29,7 +32,12 @@ export default {
   },
 
   // Agendamento diário (wrangler.jsonc, "triggers"): aviso de aniversário dos alunos no celular.
+  // Cada agendamento roda separado: domingo de madrugada, a cópia de segurança; todo dia, os avisos.
   async scheduled(evento, env, ctx) {
+    if (evento.cron === CRON_BACKUP) {
+      ctx.waitUntil(fazerBackup(env).then((r) => console.log('backup', JSON.stringify(r))));
+      return;
+    }
     ctx.waitUntil(avisosDoDia(env, { agora: evento.scheduledTime }).then((r) => console.log('avisos do dia', JSON.stringify(r))));
   },
 };
