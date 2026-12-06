@@ -4,7 +4,7 @@ import { gerarPix, normalizarChave } from '../lib/pix.js';
 import { situacaoPacote, pacotesComoRecebimentos, mesesComAula, precoAula } from '../lib/pacotes.js';
 import { calcular, fases, hojeBR, chaveMes, somaMes, mesesBase, marcoDe, dataISO } from '../lib/jornada.js';
 import {
-  lerConfig, validarConfig, valorCobrado, tabelaPlanos, inicioDoTeste, estenderAcesso, situacaoDoAcesso, temAcesso,
+  lerConfig, validarConfig, valorCobrado, tabelaPlanos, inicioDoTeste, estenderAcesso, situacaoDoAcesso, temAcesso, somarMeses,
   assinaturaPublica, statusDoMP, mesBR, PLANOS, METODOS, MESES_DO_PLANO, parcelasDoPlano,
 } from '../lib/assinatura.js';
 import {
@@ -1724,6 +1724,24 @@ async function liberarPagamento(db, registro) {
   return true;
 }
 
+// Estorno (devolução total) ou contestação no cartão de um pagamento que já tinha liberado acesso:
+// tira o período que ele somou. Se o acesso ficar vencido, o painel trava. Roda uma vez só por pagamento
+// (aplicado: 0 = ainda não liberou, 1 = liberou, 2 = liberou e foi retirado pelo estorno).
+// Devolução parcial não chega aqui: o Mercado Pago mantém o pagamento como aprovado.
+async function retirarPagamento(db, registro) {
+  const meses = MESES_DO_PLANO[registro.plano] || 1;
+  const nota = `Estornado em ${new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}: acesso reduzido em ${meses === 1 ? '1 mês' : `${meses} meses`}.`;
+  const marcado = await db
+    .prepare("UPDATE assinatura_pagamentos SET aplicado = 2, observacao = COALESCE(observacao || ' · ', '') || ? WHERE id = ? AND aplicado = 1")
+    .bind(nota, registro.id)
+    .run();
+  if (!marcado.meta?.changes) return false;
+  const p = await db.prepare('SELECT acesso_ate FROM personais WHERE id = ?').bind(registro.personal_id).first();
+  if (!p?.acesso_ate) return true; // conta apagada: só fica a anotação no pagamento
+  await db.prepare('UPDATE personais SET acesso_ate = ? WHERE id = ?').bind(somarMeses(p.acesso_ate, -meses), registro.personal_id).run();
+  return true;
+}
+
 // Grava o que o Mercado Pago informou sobre um pagamento e libera o acesso se foi aprovado.
 async function registrarPagamentoMP(db, pag) {
   const id = Number(pag?.external_reference);
@@ -1741,6 +1759,7 @@ async function registrarPagamentoMP(db, pag) {
     .bind(status, String(pag.id), pago || null, Number(pag.installments) || 1, agoraISO(), registro.id)
     .run();
   if (status === 'aprovado') await liberarPagamento(db, registro);
+  if (status === 'reembolsado') await retirarPagamento(db, registro);
   return { ...registro, status };
 }
 
@@ -1786,6 +1805,7 @@ async function registrarCobranca(db, rec, { pagamentoId, statusMP, valorBase, va
     await db.prepare('UPDATE assinatura_pagamentos SET status = ?, valor_pago = COALESCE(?, valor_pago), atualizado_em = ? WHERE id = ?').bind(status, pago, agora, registro.id).run();
   }
   if (status === 'aprovado') await liberarPagamento(db, registro);
+  if (status === 'reembolsado') await retirarPagamento(db, registro);
   return { ...registro, status };
 }
 
@@ -2070,7 +2090,7 @@ async function resumoAdmin(env, db, config) {
   const porPlano = Object.fromEntries(PLANOS.map((pl) => [pl, ativos.filter((u) => u.plano === pl).length]));
   const mensais = porPlano.mensal;
   const anuais = porPlano.anual;
-  const pags = (await db.prepare("SELECT metodo, valor, status, aprovado_em, criado_em FROM assinatura_pagamentos WHERE status != 'aguardando'").all()).results || [];
+  const pags = (await db.prepare("SELECT metodo, valor, status, aprovado_em, criado_em, atualizado_em FROM assinatura_pagamentos WHERE status != 'aguardando'").all()).results || [];
   const aprovados = pags.filter((g) => g.status === 'aprovado');
   const mesAgora = mesBR(agora.toISOString());
   const serie = [];
@@ -2108,6 +2128,8 @@ async function resumoAdmin(env, db, config) {
     conversao: pagantes + encerrados ? Math.round((pagantes / (pagantes + encerrados)) * 100) : null,
     pendentes: pags.filter((g) => g.status === 'pendente').length,
     divergentes: pags.filter((g) => g.status === 'divergente').length,
+    // Estornos e contestações dos últimos 30 dias (o acesso já foi reduzido sozinho).
+    estornados30: pags.filter((g) => g.status === 'reembolsado' && (g.atualizado_em || g.criado_em) >= limite30).length,
     vencendo: ativos
       .filter((u) => u.diasRestantes <= 7)
       .sort((x, y) => x.diasRestantes - y.diasRestantes)
