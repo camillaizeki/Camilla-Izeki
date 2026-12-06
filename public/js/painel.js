@@ -5,6 +5,9 @@ import { blocoPlanos, blocoRenovacao, textoSituacao, voltaDoCheckout, avisoPagam
 import { cartaoSuporte, botoesSuporte } from './suporte.js';
 import { abrirLeitorComprovante, abrirSeCompartilhado } from '../comprovante/leitor-ui.js';
 import { DIAS, DIAS_CURTOS, ORDEM_DIAS, DURACOES, rotuloHora, chaveHorario, horariosDaGrade, resumoHorarios, textoHorariosLivres, minutos, paraHora } from './agenda.js';
+import { aniversariantesDoDia, proximosAniversarios, mensagemParabens, juntarNomes, rotuloNascimento, ehAniversario } from './aniversario.js';
+import { campoAniversario } from './campo-aniversario.js';
+import { estadoDoPush, ativarPush, desativarPush, confirmarInscricao, testarPush } from './notificacoes.js';
 import { modeloPadrao, faltaNoModelo, textosCondicoes, DESISTENCIA, GRUPOS, GRUPOS_DA_MODALIDADE, FORMAS, LIMITES, TITULO_PROFISSIONAL } from './proposta-modelo.js';
 
 let dados = null; // { personal, hoje, mesAtual, resumo, financeiro, alunos, agenda, frases, propostas }
@@ -251,6 +254,188 @@ function telaCodigo() {
   ];
 }
 
+// ---------- Aniversários ----------
+// No dia, o aniversariante aparece em destaque no topo da tela Início o dia todo e numa faixa fina no topo
+// das outras abas. Nada abre por cima nem bloqueia a tela: depois de mandar os parabéns (ou de minimizar),
+// o cartão vira uma linha só, que continua lá até o dia acabar.
+
+let estadoPush = null; // 'ativo' | 'inativo' | 'bloqueado' | 'instalar' | 'indisponivel' (notificações neste aparelho)
+let msgPush = null; // { tipo: 'aviso' | 'erro', texto } do último ativar, desativar ou teste
+let aniversarioAberto = false; // o personal tocou na linha para ver o cartão inteiro de novo
+
+const lerLocal = (chave, padrao) => {
+  try {
+    return JSON.parse(localStorage.getItem(chave)) ?? padrao;
+  } catch {
+    return padrao;
+  }
+};
+const gravarLocal = (chave, valor) => {
+  try {
+    localStorage.setItem(chave, JSON.stringify(valor));
+  } catch { /* sem armazenamento: vale só até fechar */ }
+};
+const chaveParabens = () => 'renova-parabens-' + dados.hoje;
+const chaveMinimizado = () => 'renova-aniversario-min-' + dados.hoje;
+const parabensEnviados = () => new Set(lerLocal(chaveParabens(), []));
+const aniversariantes = () => aniversariantesDoDia(dados.alunos, dados.hoje);
+const linkParabens = (a) => `https://wa.me/${a.whatsapp}?text=${encodeURIComponent(mensagemParabens(a.nome, P()))}`;
+
+function marcarParabens(a) {
+  const enviados = parabensEnviados();
+  enviados.add(a.id);
+  gravarLocal(chaveParabens(), [...enviados]);
+  // Redesenha depois de o WhatsApp abrir, para não atrapalhar o toque.
+  setTimeout(() => { if (!folha) desenhar(); }, 400);
+}
+
+const botaoParabens = (a, classe = 'botao lima menor', rotulo = 'Mandar parabéns') => el('a', {
+  class: classe, href: linkParabens(a), target: '_blank', rel: 'noopener',
+  'aria-label': `Mandar parabéns para ${a.nome} no WhatsApp`, onclick: () => marcarParabens(a),
+}, rotulo);
+
+// Linha fina: no topo das outras abas e no Início depois dos parabéns.
+function linhaAniversario(lista, { aoTocar }) {
+  const enviados = parabensEnviados();
+  const faltam = lista.filter((a) => !enviados.has(a.id)).length;
+  return el('button', { type: 'button', class: 'faixa-aniversario', onclick: aoTocar },
+    el('span', { class: 'faixa-bolo', 'aria-hidden': 'true' }, '🎂'),
+    el('span', { class: 'cresce' }, el('strong', {}, 'Hoje: '), `aniversário de ${juntarNomes(lista.map((a) => a.nome))}`),
+    el('span', { class: 'faixa-acao' }, faltam ? 'Parabéns ›' : '✓ Enviado')
+  );
+}
+
+function cartaoAniversario() {
+  const lista = aniversariantes();
+  if (!lista.length) return null;
+  const enviados = parabensEnviados();
+  const todosEnviados = lista.every((a) => enviados.has(a.id));
+  if (!aniversarioAberto && (lerLocal(chaveMinimizado(), false) || todosEnviados)) {
+    return linhaAniversario(lista, { aoTocar: () => { aniversarioAberto = true; gravarLocal(chaveMinimizado(), false); desenhar(); } });
+  }
+  return el('section', { class: 'cartao aniversario', 'aria-label': 'Aniversários de hoje' },
+    el('div', { class: 'linha topo' },
+      el('span', { class: 'aniversario-bolo', 'aria-hidden': 'true' }, '🎂'),
+      el('div', { class: 'cresce coluna', style: 'gap: 2px' },
+        el('p', { class: 'aniversario-rotulo' }, lista.length === 1 ? 'Aniversário hoje' : `${lista.length} aniversários hoje`),
+        el('h3', {}, lista.length === 1 ? lista[0].nome : juntarNomes(lista.map((a) => a.nome)))
+      )
+    ),
+    el('p', { class: 'pequeno' }, 'Um parabéns no dia faz o aluno se sentir lembrado. A mensagem já vai pronta no WhatsApp.'),
+    // Um aniversariante: o botão ocupa a largura toda. Vários: uma linha para cada um.
+    lista.length === 1 && (enviados.has(lista[0].id)
+      ? el('div', { class: 'linha entre' },
+          el('p', { class: 'pequeno', style: 'color: var(--marca-texto); font-weight: 600' }, '✓ Parabéns enviado'),
+          botaoParabens(lista[0], 'link pequeno', 'Abrir de novo'))
+      : botaoParabens(lista[0], 'botao lima menor')),
+    lista.length > 1 && lista.map((a) => el('div', { class: 'linha entre aniversario-aluno' },
+      el('div', { class: 'cresce' },
+        el('p', { style: 'font-weight: 600' }, a.nome),
+        enviados.has(a.id) && el('p', { class: 'pequeno', style: 'color: var(--marca-texto); font-weight: 600' }, '✓ Parabéns enviado')
+      ),
+      enviados.has(a.id)
+        ? botaoParabens(a, 'link pequeno', 'Abrir de novo')
+        : botaoParabens(a, 'botao lima menor aniversario-botao')
+    )),
+    el('button', {
+      class: 'link pequeno', style: 'align-self: center; min-height: 32px; color: var(--suave)',
+      onclick: () => { gravarLocal(chaveMinimizado(), true); aniversarioAberto = false; desenhar(); },
+    }, todosEnviados ? 'Fechar' : 'Minimizar')
+  );
+}
+
+// Nas outras abas: só a linha fina, que leva ao cartão no Início.
+function faixaAniversario() {
+  const lista = aniversariantes();
+  if (!lista.length) return null;
+  return linhaAniversario(lista, { aoTocar: () => { aniversarioAberto = true; gravarLocal(chaveMinimizado(), false); trocarAba('inicio'); } });
+}
+
+const quandoFaz = (faltam) => {
+  if (faltam === 1) return 'amanhã';
+  const d = new Date(Date.parse(dados.hoje + 'T12:00:00Z') + faltam * 864e5);
+  return `${DIAS[d.getUTCDay()].toLowerCase()}, ${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+};
+
+function cartaoProximosAniversarios() {
+  const proximos = proximosAniversarios(dados.alunos, dados.hoje, 7);
+  if (!proximos.length) return null;
+  return el('div', { class: 'cartao', style: 'gap: 8px' },
+    el('h3', {}, '🎂 Próximos aniversários'),
+    proximos.slice(0, 5).map(({ aluno, faltam }) => el('div', { class: 'linha entre' },
+      el('span', { class: 'cresce' }, aluno.nome),
+      el('span', { class: 'pequeno suave' }, quandoFaz(faltam))
+    )),
+    proximos.length > 5 && el('p', { class: 'pequeno suave' }, `E mais ${proximos.length - 5} nos próximos 7 dias.`)
+  );
+}
+
+async function acaoPush(funcao, sucesso) {
+  msgPush = null;
+  try {
+    await funcao();
+    msgPush = sucesso ? { tipo: 'aviso', texto: sucesso } : null;
+  } catch (e) {
+    msgPush = { tipo: 'erro', texto: e.message };
+  }
+  estadoPush = await estadoDoPush();
+  desenhar();
+}
+
+// Convite discreto no Início para ligar as notificações (só quando já há aniversários cadastrados).
+function cartaoAtivarPush() {
+  if (estadoPush !== 'inativo' || !dados.alunos.some((a) => a.nascimento)) return null;
+  if (Date.now() - lerLocal('renova-push-adiado', 0) < 30 * 864e5) return null;
+  return el('div', { class: 'cartao', style: 'gap: 10px' },
+    el('h3', {}, 'Aviso de aniversário no celular'),
+    el('p', { class: 'pequeno suave' }, 'Receba uma notificação às 8h no dia do aniversário de cada aluno, com a mensagem de parabéns pronta.'),
+    msgPush && el('p', { class: msgPush.tipo, role: 'alert' }, msgPush.texto),
+    el('div', { class: 'dupla' },
+      el('button', { class: 'botao menor', onclick: () => acaoPush(ativarPush, 'Pronto! O aviso chega neste celular no dia de cada aniversário.') }, 'Ativar'),
+      el('button', { class: 'botao claro menor', onclick: () => { gravarLocal('renova-push-adiado', Date.now()); desenhar(); } }, 'Agora não')
+    )
+  );
+}
+
+// Aba Conta: os três canais do aviso de aniversário.
+function cartaoAvisos() {
+  const av = dados.avisos || { email: true, emailDisponivel: false };
+  const p = dados.personal;
+  const textoPush = {
+    ativo: 'Ligadas neste aparelho. O aviso chega às 8h do dia do aniversário.',
+    inativo: 'Desligadas neste aparelho.',
+    bloqueado: 'Bloqueadas no navegador. Libere as notificações do Renova.AI nas configurações do celular e volte aqui.',
+    instalar: 'No iPhone, as notificações só chegam com o Renova.AI na tela de início. Coloque o app na tela de início e ative por lá.',
+    indisponivel: 'Este navegador não mostra notificações. No Android, use o Chrome; no iPhone, abra pelo app na tela de início.',
+  }[estadoPush || 'indisponivel'];
+  const email = el('input', {
+    type: 'checkbox', id: 'avisoEmail', checked: av.email,
+    onchange: (e) => agir(async () => { await api('conta/avisos', 'PUT', { email: e.target.checked }); }),
+  });
+  return el('div', { class: 'cartao', style: 'gap: 12px' },
+    el('h3', {}, '🎂 Aviso de aniversário'),
+    el('p', { class: 'pequeno suave' }, 'No dia do aniversário de um aluno, você fica sabendo de três jeitos. O aniversário fica no cadastro de cada aluno, e o aluno também pode informar no link de cadastro.'),
+    el('div', { class: 'coluna', style: 'gap: 4px' },
+      el('p', { style: 'font-weight: 600' }, 'No app'),
+      el('p', { class: 'pequeno suave' }, 'O aniversariante aparece em destaque no topo da tela Início o dia todo, com o botão de parabéns.')
+    ),
+    el('div', { class: 'coluna', style: 'gap: 8px' },
+      el('p', { style: 'font-weight: 600' }, 'Notificação no celular'),
+      el('p', { class: 'pequeno suave' }, textoPush),
+      msgPush && el('p', { class: msgPush.tipo, role: 'alert' }, msgPush.texto),
+      estadoPush === 'inativo' && el('button', { class: 'botao menor', onclick: () => acaoPush(ativarPush, 'Pronto! O aviso chega neste celular no dia de cada aniversário.') }, 'Ativar notificações'),
+      estadoPush === 'ativo' && el('div', { class: 'dupla' },
+        el('button', { class: 'botao claro menor', onclick: () => acaoPush(testarPush, 'Teste enviado. Ele chega em alguns segundos.') }, 'Enviar um teste'),
+        el('button', { class: 'botao claro menor', onclick: () => acaoPush(desativarPush, 'Notificações desligadas neste aparelho.') }, 'Desligar')
+      )
+    ),
+    el('div', { class: 'coluna', style: 'gap: 4px' },
+      el('label', { class: 'marca', for: 'avisoEmail' }, email, el('span', {}, el('strong', {}, 'E-mail'), el('br'), el('span', { class: 'pequeno suave' }, p.email))),
+      !av.emailDisponivel && el('p', { class: 'pequeno suave' }, 'O envio de e-mail está sendo ativado. Sua escolha já fica guardada.')
+    )
+  );
+}
+
 // ---------- Início: dashboard financeiro ----------
 
 const variacao = (agora, antes) => {
@@ -398,6 +583,8 @@ function abaInicio() {
       bloco('Inadimplentes', String(f.alunos.inadimplentes), () => irParaAlunos('atrasado'))
     ),
     ehAtual && cartaoVagos(),
+    ehAtual && cartaoProximosAniversarios(),
+    ehAtual && cartaoAtivarPush(),
     ehAtual && f.alunos.inativos > 0 && el('p', { class: 'pequeno suave centro' }, `${f.alunos.inativos} ${f.alunos.inativos === 1 ? 'aluno inativo' : 'alunos inativos'}.`),
     ehAtual && !ativos.length && el('div', { class: 'cartao' },
       el('h3', {}, 'Comece cadastrando seus alunos'),
@@ -511,6 +698,10 @@ function cartaoAluno(a) {
       el('span', { class: 'chip ' + classe }, rotulo)
     ),
     a.horarios?.length > 0 && el('p', { class: 'pequeno linha', style: 'gap: 6px' }, icone('relogio', { tamanho: 16 }), 'Treina ' + resumoHorarios(a.horarios)),
+    ehAniversario(a.nascimento, dados.hoje) && a.status !== 'inativo' && el('div', { class: 'linha entre aniversario-linha' },
+      el('span', { class: 'pequeno' }, '🎂 ', el('strong', {}, 'Aniversário hoje')),
+      parabensEnviados().has(a.id) ? el('span', { class: 'pequeno', style: 'color: var(--marca-texto); font-weight: 600' }, '✓ Parabéns enviado') : botaoParabens(a, 'link pequeno', 'Mandar parabéns')
+    ),
     a.anamnese?.alertas.length > 0 && el('p', { class: 'pequeno', style: 'color: #b4321f; font-weight: 600' }, '⚠ Atenção à saúde: veja a anamnese'),
     a.abertas.length > 1 && el('p', { class: 'pequeno' }, `${a.abertas.length} mensalidades em aberto: ${reais(a.totalAberto)}`),
     a.pagoAte && el('p', { class: 'pequeno' }, `Pago adiantado até ${a.pagoAte}.`),
@@ -1017,11 +1208,16 @@ function folhaAluno() {
     el('div', { class: 'linha entre topo' },
       el('div', {},
         el('h2', {}, a.nome),
-        el('p', { class: 'pequeno suave' }, [`WhatsApp ${whatsLocal(a.whatsapp)}`, a.dataInicio ? `treina desde ${dataBR(a.dataInicio)}` : null, `${meses(a.meses)} de treino`].filter(Boolean).join(' · '))
+        el('p', { class: 'pequeno suave' }, [`WhatsApp ${whatsLocal(a.whatsapp)}`, a.dataInicio ? `treina desde ${dataBR(a.dataInicio)}` : null, `${meses(a.meses)} de treino`,
+          a.nascimento ? `aniversário ${rotuloNascimento(a.nascimento)}` : null].filter(Boolean).join(' · '))
       ),
       el('span', { class: 'chip ' + classe }, rotulo)
     ),
     erro && el('p', { class: 'erro', role: 'alert' }, erro),
+    ehAniversario(a.nascimento, dados.hoje) && a.status !== 'inativo' && el('div', { class: 'linha entre aniversario-linha' },
+      el('span', {}, '🎂 ', el('strong', {}, 'Aniversário hoje!')),
+      botaoParabens(a, parabensEnviados().has(a.id) ? 'botao claro menor' : 'botao lima menor', parabensEnviados().has(a.id) ? 'Abrir de novo' : 'Mandar parabéns')
+    ),
     dados.agenda && a.status !== 'inativo' && a.modalidade === 'presencial' && el('div', { class: 'cartao' },
       el('div', { class: 'linha entre' },
         el('div', { class: 'cresce' },
@@ -1321,6 +1517,7 @@ function folhaFormulario() {
   const nome = el('input', { id: 'fNome', type: 'text', required: true, autocomplete: 'off', value: a?.nome || previa?.nome || '' });
   const whats = mascararWhats(el('input', { id: 'fWhats', type: 'tel', required: true, autocomplete: 'off', placeholder: '(62) 900000000', value: a ? whatsLocal(a.whatsapp) : previa?.whatsapp ? whatsLocal(previa.whatsapp) : '' }));
   const inicio = el('input', { id: 'fInicio', type: 'date', max: dados.hoje, value: a?.dataInicio || '' });
+  const nascimento = campoAniversario('f', a?.nascimento || null, { dica: 'No dia, você recebe o aviso para mandar os parabéns.' });
   const cobranca = camposCobranca('f', a || (previa && { valor: previa.valor, diaVenc: previa.diaVenc }), { novo: !a });
   const faltando = avisoNoFormulario();
   const base = el('input', { id: 'fBase', type: 'number', min: '0', max: '600', value: a ? a.baseMeses : 0 });
@@ -1356,9 +1553,11 @@ function folhaFormulario() {
       class: 'coluna',
       onsubmit: (e) => {
         e.preventDefault();
+        const nasc = nascimento.ler();
+        if (nasc.erro) return faltando.mostrar(nasc.erro);
         const c = cobranca.ler();
         if (c.erro) return faltando.mostrar(c.erro);
-        const campos = { nome: nome.value, whatsapp: whats.value, dataInicio: inicio.value || null, modalidade, ...c };
+        const campos = { nome: nome.value, whatsapp: whats.value, dataInicio: inicio.value || null, modalidade, nascimento: nasc.valor, ...c };
         agirNaFolha(async () => {
           if (a) {
             await api('alunos/' + a.id, 'PUT', { ...campos, baseMeses: campos.dataInicio ? undefined : Number(base.value), status: situacao.value });
@@ -1375,6 +1574,7 @@ function folhaFormulario() {
       rotulado('Nome completo', nome),
       rotulado('Celular / WhatsApp', whats),
       campoModalidade,
+      nascimento.no,
       rotulado('Início dos treinos (opcional)', inicio, 'Serve para contar os meses de treino na trilha do aluno.'),
       cobranca.nos,
       a && rotulado('Situação', situacao, 'Aluno inativo não gera novas cobranças. Para uma parada temporária, registre uma pausa.'),
@@ -2050,6 +2250,9 @@ function abaAgenda() {
   ];
 }
 
+// Turnos da lista de horários de atendimento: [nome, de, até] em minutos do dia.
+const TURNOS = [['Manhã', 5 * 60, 12 * 60], ['Tarde', 12 * 60, 18 * 60], ['Noite', 18 * 60, 24 * 60], ['Madrugada', 0, 5 * 60]];
+
 // Configuração: dias, períodos, duração da aula e alunos por horário. O rascunho fica na janela até salvar.
 const PADRAO_AGENDA = () => ({
   duracao: 60, vagas: 1,
@@ -2081,10 +2284,19 @@ function folhaConfigAgenda() {
       : 'Ligue pelo menos um dia de atendimento.';
   };
   contar();
-  const hora = (periodo, i, rotulo) => el('input', {
-    type: 'time', step: '900', value: periodo[i], 'aria-label': rotulo, required: true,
+  // Lista própria em 24 horas, separada por turno. O relógio nativo do celular (type="time") muda de aparelho
+  // para aparelho: em uns aparece AM/PM, em outros as horas da manhã ficam no círculo de dentro do mostrador,
+  // e o personal achava que só existiam horários a partir das 12h.
+  const hora = (periodo, i, rotulo) => el('select', {
+    'aria-label': rotulo, required: true,
     onchange: (e) => { periodo[i] = e.target.value; mudou(); contar(); },
-  });
+  }, TURNOS.map(([nome, de, ate]) => {
+    const opcoes = [];
+    for (let m = de; m < ate; m += 15) opcoes.push(paraHora(m));
+    // Horário salvo fora da lista (ex.: 06:10, digitado no relógio antigo) continua aparecendo.
+    if (periodo[i] && !opcoes.includes(periodo[i]) && minutos(periodo[i]) >= de && minutos(periodo[i]) < ate) opcoes.push(periodo[i]);
+    return el('optgroup', { label: nome }, opcoes.sort().map((h) => el('option', { value: h, selected: h === periodo[i] }, h)));
+  }));
   const proximo = (lista) => {
     const fim = lista.length ? minutos(lista[lista.length - 1][1]) : 6 * 60;
     const ini = Math.min(fim + 60, 20 * 60);
@@ -2544,6 +2756,7 @@ function abaConta() {
         : 'Seus dados profissionais, valores e condições, preenchidos uma vez para enviar propostas aos alunos.'),
       el('button', { class: 'botao claro menor', onclick: () => abrirModeloProposta() }, p.proposta ? 'Editar modelo' : 'Preencher modelo')
     ),
+    cartaoAvisos(),
     el('div', { class: 'cartao' },
       el('h3', {}, 'Seu plano'),
       el('p', { class: 'pequeno suave' }, textoSituacao(p.assinatura)),
@@ -2582,6 +2795,7 @@ async function trocarAba(id) {
   aba = id;
   erro = '';
   msgPagamento = null;
+  msgPush = null;
   desfazer = null;
   desenhar();
   if (id === 'conta') carregarPlanos().then(() => { if (aba === 'conta' && !folha) desenhar(); });
@@ -2651,7 +2865,9 @@ function desenhar() {
       abas.map(([id, rotulo]) => el('button', { class: 'aba', 'aria-pressed': String(aba === id), onclick: () => trocarAba(id) }, rotulo))
     ),
     avisoPagamento(msgPagamento),
+    aba === 'inicio' && cartaoAniversario(), // primeiro da tela, acima de qualquer outro aviso
     aba === 'inicio' && avisoPlano(),
+    aba !== 'inicio' && faixaAniversario(),
     aba !== 'conta' && avisoInstalar(),
     erro && !folha && aba !== 'conta' && el('p', { class: 'erro', role: 'alert' }, erro),
     conteudo(),
@@ -2673,6 +2889,13 @@ try {
     desenhar();
   });
   await carregar();
+  // Aberto pela notificação de aniversário: o cartão do Início aparece inteiro.
+  if (new URLSearchParams(location.search).has('aniversario')) {
+    aniversarioAberto = true;
+    history.replaceState(null, '', location.pathname);
+  }
+  estadoPush = await estadoDoPush();
+  if (estadoPush === 'ativo') confirmarInscricao();
   msgPagamento = await volta;
   if (msgPagamento?.status === 'aprovado') await carregar();
   desenhar();

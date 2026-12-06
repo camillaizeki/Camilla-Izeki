@@ -30,6 +30,9 @@ O personal acompanha tudo em um painel e envia lembretes pelo próprio WhatsApp.
 - **Proposta para alunos:** o personal preenche o modelo uma vez (CREF, WhatsApp, formação, anos de experiência, valores de cada modalidade, o que está incluso e os números das condições). Depois, cada proposta é escolher para quem, a modalidade e, se quiser, um plano em destaque; a tabela inteira sempre vai junto.
   O link `/p/código` mostra a proposta (Personal Trainer ou Consultoria Online) com seis condições curtas geradas dos números (o personal pode editar o texto, remover ou incluir condições no modelo, por modalidade, e voltar ao padrão; a desistência legal do online é fixa) (remarcação, pagamento, pausas, saúde, encerramento sem multa, dados; no online, a desistência em 7 dias do art. 49 do CDC). O aluno aceita com nome completo e CPF, e pode autorizar o uso de imagem; ficam registrados data, hora e IP. A proposta enviada guarda uma cópia do texto, então mudar o modelo depois não altera o que já foi aceito. Dá para salvar em PDF.
   O painel mostra se a proposta foi enviada, vista, aceita ou venceu. Depois do aceite, o aluno segue para o cadastro já preenchido, e a confirmação dele na aba Novos já vem com a mensalidade do plano em destaque e o dia do vencimento. Propostas ficam na aba Novos e na ficha de cada aluno ("Enviar proposta").
+- **Aniversário dos alunos:** o aniversário (dia e mês, sem o ano) fica no cadastro do aluno, e o próprio aluno pode informar no link de cadastro. No dia, o personal fica sabendo de três jeitos:
+  no app, o aniversariante aparece no topo da tela Início o dia todo, com o botão "Mandar parabéns" (abre o WhatsApp com a mensagem pronta); depois dos parabéns (ou ao minimizar) o cartão vira uma linha fina, que também aparece no topo das outras abas até o dia acabar. Nada abre por cima da tela.
+  Às 8h chegam a notificação no celular (Web Push; no iPhone, só com o app na tela de início) e o e-mail, que o personal desliga na aba Conta. A tela Início também mostra os aniversários dos próximos 7 dias.
 - **Pausas:** períodos com início e fim. Em cada pausa o personal escolhe se a mensalidade continua valendo.
 - **Lembretes:** o painel abre o WhatsApp do personal com a mensagem pronta para cada aluno. O tom com o aluno é sempre leve.
 - **Página do aluno:** trilha de meses, selos, Pix copia e cola e arte para compartilhar. O "Já paguei" do aluno é só um aviso; quem confirma é o personal.
@@ -50,6 +53,18 @@ Na publicação, a Cloudflare cria o banco e liga a IA sozinha, e as tabelas sã
 Cada alteração enviada ao GitHub é publicada automaticamente.
 
 Opcional: a variável `AI_MODEL` define o modelo de IA preferido. Sem ela, o app usa `@cf/meta/llama-3.3-70b-instruct-fp8-fast` e, se falhar, `@cf/meta/llama-3.1-8b-instruct-fast`.
+
+## Aviso de aniversário (notificação e e-mail)
+
+O agendamento diário já vem no `wrangler.jsonc` (`triggers.crons`, 11h UTC = 8h de Brasília) e roda sozinho depois da publicação.
+
+- **Notificação no celular:** não precisa configurar nada. As chaves (VAPID) são criadas no primeiro uso e ficam no banco.
+  O personal ativa em "Ativar notificações" (aba Conta ou cartão da tela Início). Opcional: fixar as chaves nos segredos `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`.
+- **E-mail:** a Cloudflare só envia para qualquer endereço no plano pago e com domínio próprio, então o app usa o plano gratuito da Brevo (300 e-mails por dia):
+  1. Crie a conta em brevo.com e, em *Senders, domains & dedicated IPs*, confirme o e-mail remetente.
+  2. Em *SMTP & API > API keys*, gere uma chave e cadastre na Cloudflare como segredo `BREVO_API_KEY`.
+  3. Cadastre o remetente confirmado na variável `EMAIL_REMETENTE` (sem ela, usa izekicamilla@gmail.com).
+  Também funciona com a Resend (`RESEND_API_KEY`), que exige domínio próprio. Sem chave, o e-mail fica desligado e o app avisa na aba Conta.
 
 ## Pagamento da assinatura (Mercado Pago)
 

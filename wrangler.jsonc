@@ -17,5 +17,9 @@
   ],
   "ai": {
     "binding": "AI"
+  },
+  // Todo dia às 11h UTC (8h em Brasília): aviso de aniversário dos alunos.
+  "triggers": {
+    "crons": ["0 11 * * *"]
   }
 }
