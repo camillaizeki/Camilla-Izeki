@@ -117,3 +117,24 @@ gera-se um código novo para o e-mail da conta. A chave fica na Cloudflare como 
   apaga as respostas de saúde e registra a data. A autorização de uso de imagem da proposta também pode ser retirada.
 - Na aba Conta, "Seus dados" baixa a planilha de alunos, a de pagamentos (CSV, abre no Excel) e a cópia completa (JSON).
   A exportação funciona mesmo com o teste ou o plano vencido. Senhas, sessões e códigos de acesso ficam de fora.
+
+## Apagar a conta
+
+Na aba Conta, o personal apaga a própria conta confirmando com a senha (também funciona com o teste ou o plano vencido).
+A renovação automática no cartão é cancelada antes; se o Mercado Pago não responder, nada é apagado.
+Somem o personal, os alunos e tudo ligado a eles. Ficam só os pagamentos da assinatura do app (obrigação fiscal,
+aparecem como "Conta excluída" na administração) e um registro em `contas_excluidas` (primeiro nome, e-mail mascarado,
+situação, número de alunos e motivo), mostrado no Resumo da administração.
+
+## Cópias de segurança
+
+- Todo domingo às 3h (Brasília) o app guarda uma cópia do banco inteiro no KV `BACKUPS` (criado sozinho na publicação),
+  exceto as sessões. Cada semana é um arquivo próprio (`backup-AAAA-MM-DD`); ficam as 8 mais recentes.
+- Na administração, aba Configuração: lista das cópias, botão "Baixar" e "Fazer uma cópia agora". Se a cópia falhar
+  ou atrasar, aparece um aviso no Resumo.
+- Para os últimos 7 dias, o mais rápido é o Time Travel do D1: `npx wrangler d1 time-travel restore NOME_DO_BANCO --timestamp=...`.
+- Para restaurar uma cópia semanal:
+  1. Baixe a cópia na administração (`renova-ai-backup-AAAA-MM-DD.json`).
+  2. `node scripts/restaurar-backup.mjs renova-ai-backup-AAAA-MM-DD.json` gera o `.sql`.
+  3. `npx wrangler d1 execute NOME_DO_BANCO --remote --file=renova-ai-backup-AAAA-MM-DD.sql`
+     (o nome do banco aparece em `npx wrangler d1 list`). Isso substitui os dados atuais pelos da cópia.

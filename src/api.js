@@ -12,6 +12,14 @@ import {
 } from '../lib/mercadopago.js';
 import { ANAMNESE, validarAnamnese, lerAnamnese, itensDaAnamnese, retirarSaude } from '../lib/anamnese.js';
 import { dadosCompletos, csvAlunos, csvPagamentos } from '../lib/exportar.js';
+import { fazerBackup, listarBackups, lerBackup, ultimoBackup, MANTER } from '../lib/backup.js';
+
+// Por que o personal apagou a conta (opcional), para a administração entender as saídas.
+export const MOTIVOS_EXCLUSAO = ['Não estou mais usando', 'Achei caro', 'Faltou alguma função', 'Vou usar outro app', 'Outro motivo'];
+const mascararEmail = (email) => {
+  const [usuario, dominio] = String(email || '').split('@');
+  return dominio ? `${usuario.slice(0, 1)}***@${dominio}` : null;
+};
 import { validarAgenda, lerAgenda, validarHorarios, montarAgenda, livresDaAgenda, conferirVagas, foraDaGrade } from '../lib/agenda.js';
 import { horariosDaGrade } from '../public/js/agenda.js';
 import { normalizarNome } from '../public/comprovante/extracao.js'; // a mesma regra de nomes do celular
@@ -627,6 +635,40 @@ async function rotear(request, env, partes) {
     const em = new Date().toISOString();
     await db.prepare('UPDATE personais SET termos_versao = ?, termos_aceitos_em = ? WHERE id = ?').bind(VERSAO_TERMOS, em, p.id).run();
     return json({ versao: VERSAO_TERMOS, aceitosEm: em });
+  }
+
+  // O personal apaga a própria conta: cancela a renovação automática e apaga ele e os alunos de vez.
+  // Ficam só os pagamentos da assinatura do app (obrigação fiscal) e o registro da exclusão para a administração.
+  if (a === 'conta' && b === 'excluir' && metodo === 'POST') {
+    const p = await personalLogado(request, db, { livre: true });
+    const d = await corpo(request);
+    if (d.confirmo !== true) throw new Falha('Confirme que entende que a exclusão é definitiva.');
+    const hash = await hashSenha(String(d.senha || ''), p.senha_sal);
+    if (!iguais(hash, p.senha_hash)) throw new Falha('Senha incorreta.');
+    const rec = await recorrenteAtual(db, p.id);
+    if (rec) {
+      try {
+        await cancelarRecorrente(env, db, rec);
+      } catch (e) {
+        if (!(e instanceof ErroMP)) throw e;
+        throw new Falha('Não conseguimos cancelar a renovação automática no Mercado Pago agora. Sua conta não foi apagada; tente de novo em instantes.', 502);
+      }
+    }
+    const { n: alunos } = await db.prepare('SELECT COUNT(*) AS n FROM alunos WHERE personal_id = ?').bind(p.id).first();
+    const motivo = MOTIVOS_EXCLUSAO.includes(d.motivo) ? d.motivo : null;
+    const detalhe = String(d.detalhe || '').trim().replace(/\s+/g, ' ').slice(0, 300) || null;
+    const doAluno = 'SELECT id FROM alunos WHERE personal_id = ?';
+    await db.batch([
+      db
+        .prepare('INSERT INTO contas_excluidas (personal_id, nome, email, plano, situacao, alunos, criada_em, motivo, detalhe, excluida_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(p.id, primeiroNome(p.nome), mascararEmail(p.email), p.plano, situacaoDoAcesso(p), alunos, p.criado_em, motivo, detalhe, new Date().toISOString()),
+      ...['pagamentos', 'pausas', 'pacotes', 'aulas', 'horarios'].map((t) => db.prepare(`DELETE FROM ${t} WHERE aluno_id IN (${doAluno})`).bind(p.id)),
+      ...['comprovantes', 'pagadores', 'alunos', 'propostas', 'frases', 'push_inscricoes', 'avisos_enviados', 'sessoes', 'assinaturas_recorrentes'].map((t) =>
+        db.prepare(`DELETE FROM ${t} WHERE personal_id = ?`).bind(p.id)
+      ),
+      db.prepare('DELETE FROM personais WHERE id = ?').bind(p.id),
+    ]);
+    return json({ ok: true }, 200, { 'set-cookie': cookieSessao('', 0) });
   }
 
   // Exportação dos dados (portabilidade): funciona mesmo com o teste ou o plano vencido.
@@ -1624,6 +1666,7 @@ function pagamentoPublico(g) {
     observacao: g.observacao,
     mpPagamento: g.mp_pagamento,
     ...(g.nome && { personal: { id: g.personal_id, nome: g.nome, email: g.email } }),
+    ...(g.conta_excluida && { personal: { id: g.personal_id, nome: 'Conta excluída', email: '', excluida: true } }),
   };
 }
 
@@ -2070,7 +2113,45 @@ async function rotasAdmin(request, env, db, [b, c, d4]) {
   await adminLogado(request, env, db);
   const config = await configDoApp(db);
 
-  if (b === 'resumo' && metodo === 'GET') return json(await resumoAdmin(env, db, config));
+  if (b === 'resumo' && metodo === 'GET') {
+    const resumo = await resumoAdmin(env, db, config);
+    const limite30 = new Date(Date.now() - 30 * DIA_MS).toISOString();
+    const exclusoes = (await db.prepare('SELECT * FROM contas_excluidas ORDER BY excluida_em DESC LIMIT 50').all()).results || [];
+    const total = await db.prepare('SELECT COUNT(*) AS n, SUM(excluida_em >= ?) AS ultimos30 FROM contas_excluidas').bind(limite30).first();
+    return json({
+      ...resumo,
+      exclusoes: {
+        total: total.n,
+        ultimos30: total.ultimos30 || 0,
+        recentes: exclusoes.map((x) => ({
+          em: x.excluida_em, nome: x.nome, email: x.email, plano: x.plano, situacao: x.situacao,
+          alunos: x.alunos, criadaEm: x.criada_em, motivo: x.motivo, detalhe: x.detalhe,
+        })),
+      },
+      backup: { configurado: !!env.BACKUPS, ultimo: await ultimoBackup(db) },
+    });
+  }
+
+  // Cópias de segurança: lista, cópia na hora e download (JSON; o README explica como restaurar).
+  if (b === 'backups' && !c && metodo === 'GET') {
+    return json({ configurado: !!env.BACKUPS, manter: MANTER, ultimo: await ultimoBackup(db), backups: await listarBackups(env) });
+  }
+  if (b === 'backups' && !c && metodo === 'POST') {
+    const r = await fazerBackup(env);
+    if (!r.ok) throw new Falha('A cópia não foi feita: ' + r.erro, 500);
+    return json(r);
+  }
+  if (b === 'backups' && c && metodo === 'GET') {
+    const texto = await lerBackup(env, c);
+    if (!texto) throw new Falha('Cópia não encontrada.', 404);
+    return new Response(texto, {
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'content-disposition': `attachment; filename="renova-ai-backup-${c}.json"`,
+        'cache-control': 'no-store',
+      },
+    });
+  }
 
   if (b === 'usuarios' && !c && metodo === 'GET') return json({ usuarios: await listarUsuarios(db) });
 
@@ -2126,7 +2207,8 @@ async function rotasAdmin(request, env, db, [b, c, d4]) {
     const todos = new URL(request.url).searchParams.get('todos') === '1';
     const r = await db
       .prepare(
-        'SELECT g.*, p.nome, p.email FROM assinatura_pagamentos g JOIN personais p ON p.id = g.personal_id ' +
+        // LEFT JOIN: os pagamentos de quem apagou a conta continuam na lista (obrigação fiscal).
+        'SELECT g.*, p.nome, p.email, p.id IS NULL AS conta_excluida FROM assinatura_pagamentos g LEFT JOIN personais p ON p.id = g.personal_id ' +
           (todos ? '' : "WHERE g.status != 'aguardando' ") +
           'ORDER BY g.id DESC LIMIT 300'
       )

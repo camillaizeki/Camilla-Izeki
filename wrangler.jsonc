@@ -1,6 +1,6 @@
 {
   // Configuração do app na Cloudflare Workers.
-  // O banco D1 e a IA são criados e ligados sozinhos na publicação.
+  // O banco D1, o KV das cópias de segurança e a IA são criados e ligados sozinhos na publicação.
   "name": "renova-ai",
   "main": "src/worker.js",
   "compatibility_date": "2026-11-01",
@@ -15,11 +15,18 @@
       "binding": "DB"
     }
   ],
+  // Cópias de segurança semanais do banco (lib/backup.js).
+  "kv_namespaces": [
+    {
+      "binding": "BACKUPS"
+    }
+  ],
   "ai": {
     "binding": "AI"
   },
   // Todo dia às 11h UTC (8h em Brasília): aviso de aniversário dos alunos.
+  // Domingo às 6h UTC (3h em Brasília): cópia de segurança do banco.
   "triggers": {
-    "crons": ["0 11 * * *"]
+    "crons": ["0 11 * * *", "0 6 * * 0"]
   }
 }

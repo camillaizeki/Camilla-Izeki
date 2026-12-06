@@ -21,6 +21,8 @@ let erro = '';
 let modoConta = 'entrar';
 let sugestoes = [];
 let codigoNovo = ''; // código de recuperação recém-gerado, mostrado uma vez
+let apagarAberto = false; // formulário de apagar a conta aberto
+let contaApagada = false; // aviso na tela de entrar depois de apagar a conta
 let folha = null; // janela aberta por cima: fila de lembretes, aluno, pagamento, cadastro, pausas ou planos
 let travado = null; // { erro, assinatura } quando o teste ou o plano acabou
 let planos = null; // valores e situação da assinatura (GET /api/assinatura)
@@ -121,6 +123,7 @@ function telaTravada() {
       motivo: bloqueada ? 'minha conta está suspensa' : 'tenho uma dúvida sobre o pagamento da assinatura',
     }),
     cartaoExportar(),
+    cartaoApagarConta(),
     el('button', { class: 'link', onclick: () => agir(async () => { await api('conta/sair', 'POST', {}); travado = null; dados = null; }) }, 'Sair da conta'),
   ];
 }
@@ -170,6 +173,56 @@ function cartaoExportar() {
       baixar('completo', 'Cópia completa (todos os dados)')
     ),
     el('p', { class: 'pequeno suave' }, 'As planilhas abrem no Excel e no Google Planilhas. A cópia completa traz tudo, incluindo anamneses e propostas.')
+  );
+}
+
+// Apagar a conta: o personal confirma com a senha; a renovação automática é cancelada antes.
+const MOTIVOS_EXCLUSAO = ['Não estou mais usando', 'Achei caro', 'Faltou alguma função', 'Vou usar outro app', 'Outro motivo'];
+function cartaoApagarConta() {
+  if (!apagarAberto) {
+    return el('div', { class: 'cartao' },
+      el('h3', {}, 'Apagar conta'),
+      el('p', { class: 'pequeno suave' }, 'Apaga sua conta e os dados dos seus alunos de vez. Antes, se quiser, baixe uma cópia em "Seus dados".'),
+      el('button', { class: 'link', style: 'align-self: flex-start; color: var(--coral-texto)', onclick: () => { apagarAberto = true; erro = ''; desenhar(); } }, 'Quero apagar minha conta')
+    );
+  }
+  const motivo = el('select', { id: 'motivoExclusao', name: 'motivo' },
+    el('option', { value: '' }, 'Prefiro não dizer'),
+    MOTIVOS_EXCLUSAO.map((m) => el('option', { value: m }, m))
+  );
+  return el('form', {
+    class: 'cartao coluna', style: 'gap: 12px; border: 1.5px solid var(--coral)',
+    onsubmit: async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      erro = '';
+      try {
+        await api('conta/excluir', 'POST', { senha: f.senha.value, motivo: motivo.value || null, detalhe: f.detalhe.value, confirmo: f.confirmo.checked });
+        apagarAberto = false;
+        contaApagada = true;
+        dados = null;
+        travado = null;
+        folha = null;
+        modoConta = 'entrar';
+      } catch (err) {
+        erro = err.message;
+      }
+      desenhar();
+    },
+  },
+    el('h3', {}, 'Apagar minha conta'),
+    el('ul', { class: 'pequeno', style: 'margin: 0; padding-left: 18px' },
+      el('li', {}, 'Seus alunos, mensalidades, anamneses, propostas e agenda são apagados e não dá para recuperar.'),
+      el('li', {}, 'Os links dos seus alunos param de funcionar.'),
+      el('li', {}, 'Se você tem renovação automática no cartão, ela é cancelada. O tempo já pago não é devolvido.')
+    ),
+    el('div', { class: 'campo' }, el('label', { for: 'motivoExclusao' }, 'Por que você está saindo? (opcional)'), motivo),
+    campo('Quer contar mais? (opcional)', { id: 'detalheExclusao', name: 'detalhe', maxlength: '300', rows: '2' }, 'textarea'),
+    campo('Sua senha', { id: 'senhaExclusao', name: 'senha', type: 'password', required: true, autocomplete: 'current-password' }),
+    el('label', { class: 'marca' }, el('input', { type: 'checkbox', name: 'confirmo', required: true }), el('span', { class: 'pequeno' }, 'Entendo que a exclusão é definitiva.')),
+    erro && el('p', { class: 'erro', role: 'alert' }, erro),
+    el('button', { class: 'botao', type: 'submit', style: 'background: var(--coral-texto); box-shadow: none' }, 'Apagar minha conta'),
+    el('button', { class: 'link', type: 'button', onclick: () => { apagarAberto = false; erro = ''; desenhar(); } }, 'Cancelar')
   );
 }
 
@@ -248,6 +301,7 @@ function telaConta() {
     el('div', { class: 'coluna', style: 'margin-top: 6vh' },
       el('div', { class: 'cabeca' }, el('img', { class: 'cabeca-icone', src: '/icones/icone-192.png', alt: '' }), el('p', { class: 'logo-texto', style: 'font-size: 18px' }, 'Renova', el('span', {}, '.AI'))),
       el('h1', {}, titulo),
+      contaApagada && el('p', { class: 'aviso' }, 'Sua conta e os dados dos seus alunos foram apagados.'),
       esqueci && el('p', { class: 'suave' }, 'Use o código de recuperação que você guardou ao criar a conta.')
     ),
     el('form', { class: 'coluna', style: 'gap: 14px', onsubmit: enviar },
@@ -2814,7 +2868,7 @@ function abaConta() {
       el('h2', {}, 'Você'),
       campo('Seu nome', { id: 'nome', name: 'nome', type: 'text', required: true, value: p.nome }),
       el('p', { class: 'pequeno suave' }, 'E-mail: ' + p.email),
-      erro && el('p', { class: 'erro', role: 'alert' }, erro),
+      erro && !apagarAberto && el('p', { class: 'erro', role: 'alert' }, erro),
       el('p', { class: 'aviso', id: 'salvo', hidden: true }, 'Dados salvos.'),
       botao
     ),
@@ -2856,6 +2910,7 @@ function abaConta() {
     el('p', { class: 'pequeno suave centro' }, linkTermos('Termos de uso'), ' · ', linkPrivacidade('Privacidade')),
     secaoInstalar(),
     el('button', { class: 'link', onclick: () => agir(async () => { await api('conta/sair', 'POST', {}); dados = null; }) }, 'Sair da conta'),
+    cartaoApagarConta(),
   ];
 }
 
