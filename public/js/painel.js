@@ -28,6 +28,7 @@ let travado = null; // { erro, assinatura } quando o teste ou o plano acabou
 let planos = null; // valores e situação da assinatura (GET /api/assinatura)
 let msgPagamento = null; // resultado da volta do checkout
 let pagadores = null; // quem paga por algum aluno ("Maria paga pelo Lucas"), para o leitor de comprovantes
+let versaoFoto = Date.now(); // muda só quando o personal troca a foto (evita recarregar a imagem a cada toque)
 
 const P = () => dados.personal.nome;
 const linkAluno = (a) => `${location.origin}/a/${a.token}`;
@@ -227,6 +228,11 @@ function cartaoApagarConta() {
   );
 }
 
+// Leva a tela até a mensagem de erro: a pessoa pode estar lá embaixo e achar que nada aconteceu.
+function mostrarErro() {
+  if (erro) document.querySelector('.erro[role="alert"]')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
 async function agir(funcao) {
   erro = '';
   try {
@@ -236,6 +242,7 @@ async function agir(funcao) {
     erro = e.message;
   }
   desenhar();
+  mostrarErro();
 }
 
 // ---------- Entrar / criar conta ----------
@@ -678,7 +685,7 @@ function abaInicio() {
       bloco('Em atraso', reais(f.emAtraso), () => irParaAlunos('atrasado'))
     ),
     ehAtual && el('div', { class: 'resumo' },
-      bloco('Ativos', String(f.alunos.ativos), () => irParaAlunos('todos')),
+      bloco('Ativos', String(f.alunos.ativos), () => irParaAlunos('ativos')),
       bloco('Pausados', String(f.alunos.pausados), () => irParaAlunos('pausado')),
       bloco('Inadimplentes', String(f.alunos.inadimplentes), () => irParaAlunos('atrasado'))
     ),
@@ -703,6 +710,9 @@ const paraCampoValor = (centavos) => (centavos ? (centavos / 100).toFixed(2).rep
 const whatsLocal = formatarWhats; // (62) 900000000
 
 const FILTROS = [['todos', 'Todos'], ['pago', 'Pagos'], ['pendente', 'Pendentes'], ['atrasado', 'Atrasados'], ['pausado', 'Pausados']];
+// Quem entra em cada filtro. "Pausados" é quem está em pausa hoje (mesmo com mensalidade antiga em aberto), e
+// "Ativos" (atalho da tela Início) é quem está ativo e fora de pausa: assim o número do Início bate com a lista.
+const noFiltro = (a, f) => (f === 'todos' ? true : f === 'pausado' ? a.status === 'ativo' && a.emPausa : f === 'ativos' ? a.status === 'ativo' && !a.emPausa : a.filtro === f);
 const ORDEM = ['atrasado', 'pendente', 'pago', 'em_dia', 'pausado', 'inativo'];
 const CHIP_MENSALIDADE = { pago: ['lima', 'Pago'], pendente: ['neutro', 'Pendente'], atrasado: ['forte', 'Atrasado'], pausado: ['vazio', 'Em pausa'], dispensado: ['vazio', 'Dispensada'], anterior: ['vazio', 'Anterior'] };
 
@@ -739,7 +749,7 @@ function textoLembrete(a) {
   // Nas mensagens de WhatsApp o nome vai sem ponto: "Renova.AI" vira link clicável para um site que não é o app.
   const assinatura = `\n\nMensagem automática do Renova AI para alunos de ${P()}`;
   if (a.emPausa || a.status === 'inativo') {
-    return `Oi, ${nome}! Sua jornada de ${meses(a.meses)} com ${P()} está guardada. Quando quiser voltar, é só reativar por aqui: ${linkAluno(a)}${assinatura}`;
+    return `Oi, ${nome}! Sua jornada de ${meses(a.meses)} com ${P()} está guardada. Quando quiser voltar, é só me chamar por aqui. Seu cartão continua neste link: ${linkAluno(a)}${assinatura}`;
   }
   const marco = a.proximoMarco ? ` e ganhe o selo ${a.proximoMarco}` : '';
   const jornada = a.meses > 0 ? `Você já tem ${meses(a.meses)} de treino com ${P()}.` : `Sua jornada com ${P()} está começando.`;
@@ -929,7 +939,7 @@ function alunosFiltrados() {
   const termo = busca.trim().toLowerCase();
   return dados.alunos
     .filter((a) => a.status !== 'novo')
-    .filter((a) => filtro === 'todos' || a.filtro === filtro)
+    .filter((a) => noFiltro(a, filtro))
     .filter((a) => modalidadeVista === 'todas' || a.modalidade === modalidadeVista)
     .filter((a) => !termo || a.nome.toLowerCase().includes(termo))
     .sort((x, y) => ORDEM.indexOf(x.filtro) - ORDEM.indexOf(y.filtro) || x.nome.localeCompare(y.nome));
@@ -972,7 +982,7 @@ function abaAlunos() {
         atrasados ? `${atrasados} ${atrasados === 1 ? 'aluno com mensalidade vencida' : 'alunos com mensalidade vencida'}` : null,
         vencemHoje ? `${vencemHoje} ${vencemHoje === 1 ? 'vence hoje' : 'vencem hoje'}` : null,
       ].filter(Boolean).join(' e ') + '. Confira se o pagamento entrou.'),
-      atrasados > 0 && filtro !== 'atrasado' && el('button', { class: 'botao lima menor', onclick: () => { filtro = 'atrasado'; desenhar(); } }, 'Ver atrasados')
+      atrasados > 0 && filtro !== 'atrasado' && el('button', { class: 'botao lima menor', onclick: () => { filtro = 'atrasado'; desenhar(); document.getElementById('lista')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }, 'Ver atrasados')
     ),
     el('div', { class: 'resumo', 'aria-label': 'Resumo de ' + dados.mesAtual },
       numero('Recebido em ' + dados.mesAtual.split(' ')[0], r.recebido),
@@ -1005,9 +1015,9 @@ function abaAlunos() {
       }, `${rotulo} ${id === 'todas' ? ativos.length : ativos.filter((a) => a.modalidade === id).length}`))
     ),
     ativos.length > 0 && el('div', { class: 'filtros', role: 'group', 'aria-label': 'Filtrar alunos' },
-      FILTROS.map(([id, rotulo]) => {
+      (filtro === 'ativos' ? [['ativos', 'Ativos'], ...FILTROS] : FILTROS).map(([id, rotulo]) => {
         const doGrupo = ativos.filter((a) => modalidadeVista === 'todas' || a.modalidade === modalidadeVista);
-        const n = id === 'todos' ? doGrupo.length : doGrupo.filter((a) => a.filtro === id).length;
+        const n = doGrupo.filter((a) => noFiltro(a, id)).length;
         return el('button', { class: 'filtro', 'aria-pressed': String(filtro === id), onclick: () => { filtro = id; desenhar(); } }, `${rotulo} ${n}`);
       })
     ),
@@ -1181,10 +1191,11 @@ async function agirNaFolha(funcao) {
     erro = e.message;
   }
   desenhar();
+  mostrarErro();
 }
 
 const alunoDaFolha = () => dados.alunos.find((x) => x.id === folha.id);
-const irPara = (tipo, extra = {}) => { erro = ''; folha = { ...folha, ...extra, tipo }; desenhar(); };
+const irPara = (tipo, extra = {}) => { erro = ''; folha = { ...folha, aviso: null, ...extra, tipo }; desenhar(); };
 
 async function abrirAluno(a, extra = {}) {
   folha = { tipo: 'aluno', id: a.id, mensalidades: null, ...extra };
@@ -1327,6 +1338,7 @@ function folhaAluno() {
       el('span', { class: 'chip ' + classe }, rotulo)
     ),
     erro && el('p', { class: 'erro', role: 'alert' }, erro),
+    folha.aviso && el('p', { class: 'aviso', role: 'status' }, folha.aviso),
     ehAniversario(a.nascimento, dados.hoje) && a.status !== 'inativo' && el('div', { class: 'linha entre aniversario-linha' },
       el('span', {}, '🎂 ', el('strong', {}, 'Aniversário hoje!')),
       botaoParabens(a, parabensEnviados().has(a.id) ? 'botao claro menor' : 'botao lima menor', parabensEnviados().has(a.id) ? 'Abrir de novo' : 'Mandar parabéns')
@@ -1485,6 +1497,7 @@ function folhaPagar() {
     await api(`alunos/${a.id}/mensalidades/${m.mes}`, 'POST', { acao: nome });
     folha = { tipo: 'aluno', id: a.id, mensalidades: folha.mensalidades, anamnese: folha.anamnese };
   });
+  const faltando = avisoNoFormulario();
   return [
     el('div', {}, el('p', { class: 'pequeno suave' }, a.nome), el('h2', {}, m ? maiuscula(m.rotulo) : 'Lançar um recebimento')),
     erro && el('p', { class: 'erro', role: 'alert' }, erro),
@@ -1494,20 +1507,27 @@ function folhaPagar() {
       onsubmit: (e) => {
         e.preventDefault();
         const centavos = paraCentavos(valor.value);
-        if (centavos < 1) {
-          erro = 'Informe o valor recebido.';
-          return desenhar();
-        }
+        if (centavos < 1) return faltando.mostrar('Informe o valor recebido.');
+        if (!m && !mes.value) return faltando.mostrar('Escolha a partir de qual mês.');
         agirNaFolha(async () => {
           // Um lançamento por mês: quem paga três meses de uma vez gera três mensalidades pagas.
+          // Mês que já estava pago fica como está (para mudar, é pelo "Corrigir" dele).
           let [ano, numero] = (m ? m.mes : mes.value).split('-').map(Number);
+          const jaPagos = [];
+          let lancados = 0;
           for (let i = 0; i < (m ? 1 : Number(quantos.value)); i++) {
             const referencia = `${ano}-${String(numero).padStart(2, '0')}`;
-            await api(`alunos/${a.id}/mensalidades/${referencia}`, 'POST', { acao: 'pagar', data: data.value, valor: centavos });
+            const r = await api(`alunos/${a.id}/mensalidades/${referencia}`, 'POST', { acao: 'pagar', data: data.value, valor: centavos, ...(m ? {} : { seNaoPago: true }) });
+            if (r.jaPago) jaPagos.push(referencia);
+            else lancados++;
             numero++;
             if (numero > 12) { numero = 1; ano++; }
           }
-          folha = { tipo: 'aluno', id: a.id, mensalidades: folha.mensalidades, anamnese: folha.anamnese };
+          const nomeMes = (ref) => new Date(Date.UTC(Number(ref.slice(0, 4)), Number(ref.slice(5)) - 1, 15)).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+          const aviso = jaPagos.length
+            ? `${lancados ? `${lancados === 1 ? '1 mês lançado' : `${lancados} meses lançados`}. ` : ''}${jaPagos.length === 1 ? `${maiuscula(nomeMes(jaPagos[0]))} já estava pago e` : `${jaPagos.map(nomeMes).join(', ')} já estavam pagos e`} não mudou. Para alterar, use "Corrigir" no mês.`
+            : null;
+          folha = { tipo: 'aluno', id: a.id, mensalidades: folha.mensalidades, anamnese: folha.anamnese, aviso };
         });
       },
     },
@@ -1521,6 +1541,7 @@ function folhaPagar() {
         el('div', { class: 'campo' }, el('label', { for: 'valorRec' }, m ? 'Valor recebido (R$)' : 'Valor por mês (R$)'), valor)
       ),
       el('p', { class: 'pequeno suave' }, 'O valor entra no faturamento do mês em que foi recebido.'),
+      faltando,
       el('button', { class: 'botao', type: 'submit' }, m?.situacao === 'pago' ? 'Salvar correção' : 'Salvar como pago')
     ),
     m && m.situacao !== 'pendente' && m.situacao !== 'atrasado' && el('button', { class: 'botao claro menor', onclick: () => acao('reabrir') }, m.situacao === 'pago' ? (m.adiantado ? 'Desfazer pagamento adiantado' : 'Desfazer pagamento') : m.situacao === 'anterior' ? 'Não foi pago: marcar como atrasado' : 'Voltar a cobrar este mês'),
@@ -2216,7 +2237,7 @@ function mapaDaSemana() {
 function detalheDoHorario(h) {
   const k = chaveHorario(h);
   const candidatos = dados.alunos
-    .filter((a) => (a.status === 'ativo' || a.status === 'novo') && !a.horarios.some((x) => chaveHorario(x) === k))
+    .filter((a) => (a.status === 'ativo' || a.status === 'novo') && a.modalidade === 'presencial' && !a.horarios.some((x) => chaveHorario(x) === k))
     .sort((x, y) => x.horarios.length - y.horarios.length || x.nome.localeCompare(y.nome));
   const escolha = el('select', { id: 'colocarAluno' },
     el('option', { value: '', disabled: true, selected: true }, 'Escolha o aluno'),
@@ -2739,7 +2760,7 @@ function abaArte() {
     type: 'file', accept: 'image/*', id: 'foto', style: 'display: none',
     onchange: (e) => {
       const escolhido = e.target.files[0];
-      if (escolhido) agir(async () => api('foto', 'PUT', { foto: await reduzirFoto(escolhido) }));
+      if (escolhido) agir(async () => { await api('foto', 'PUT', { foto: await reduzirFoto(escolhido) }); versaoFoto = Date.now(); });
     },
   });
   const tom = el('select', { id: 'tom-ia' },
@@ -2761,6 +2782,7 @@ function abaArte() {
         erro = e.message;
       }
       desenhar();
+      mostrarErro();
     },
   }, 'Sugerir frases com IA');
 
@@ -2768,7 +2790,7 @@ function abaArte() {
     el('div', { class: 'cartao' },
       el('div', { class: 'linha' },
         p.temFoto
-          ? el('img', { src: `/api/foto/${p.slug}?v=${Date.now()}`, alt: 'Sua foto', style: 'width: 72px; height: 96px; border-radius: 10px; object-fit: cover' })
+          ? el('img', { src: `/api/foto/${p.slug}?v=${versaoFoto}`, alt: 'Sua foto', style: 'width: 72px; height: 96px; border-radius: 10px; object-fit: cover' })
           : el('div', { class: 'foto vazia', style: 'width: 72px; height: 96px; border-radius: 10px' }, 'Sua foto'),
         el('div', { class: 'coluna cresce', style: 'gap: 8px' },
           el('p', { class: 'pequeno suave' }, 'Esta foto vira o fundo da imagem de conquista que seus alunos compartilham. Fotos em pé funcionam melhor.'),

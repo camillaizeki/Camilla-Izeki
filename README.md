@@ -118,6 +118,13 @@ gera-se um código novo para o e-mail da conta. A chave fica na Cloudflare como 
 - Na aba Conta, "Seus dados" baixa a planilha de alunos, a de pagamentos (CSV, abre no Excel) e a cópia completa (JSON).
   A exportação funciona mesmo com o teste ou o plano vencido. Senhas, sessões e códigos de acesso ficam de fora.
 
+## Registros de acesso
+
+O app guarda o IP, a data e a hora em que cada personal cria a conta, entra, troca a senha, abre o painel (no máximo uma
+vez por hora por IP) e apaga a conta, na tabela `acessos`, como pede o Marco Civil da Internet (art. 15). Os registros
+ficam 6 meses, mesmo se a conta for apagada, e a rotina diária apaga os mais antigos. Entram também na cópia completa
+dos dados (aba Conta).
+
 ## Apagar a conta
 
 Na aba Conta, o personal apaga a própria conta confirmando com a senha (também funciona com o teste ou o plano vencido).
@@ -129,7 +136,8 @@ situação, número de alunos e motivo), mostrado no Resumo da administração.
 ## Cópias de segurança
 
 - Todo domingo às 3h (Brasília) o app guarda uma cópia do banco inteiro no KV `BACKUPS` (criado sozinho na publicação),
-  exceto as sessões. Cada semana é um arquivo próprio (`backup-AAAA-MM-DD`); ficam as 8 mais recentes.
+  exceto as sessões e as fotos dos personais (pesadas demais para o limite do KV). Cada semana é um arquivo próprio
+  (`backup-AAAA-MM-DD`); ficam as 8 mais recentes. Na restauração, as fotos que estão no banco são mantidas.
 - Na administração, aba Configuração: lista das cópias, botão "Baixar" e "Fazer uma cópia agora". Se a cópia falhar
   ou atrasar, aparece um aviso no Resumo.
 - Para os últimos 7 dias, o mais rápido é o Time Travel do D1: `npx wrangler d1 time-travel restore NOME_DO_BANCO --timestamp=...`.
@@ -137,4 +145,4 @@ situação, número de alunos e motivo), mostrado no Resumo da administração.
   1. Baixe a cópia na administração (`renova-ai-backup-AAAA-MM-DD.json`).
   2. `node scripts/restaurar-backup.mjs renova-ai-backup-AAAA-MM-DD.json` gera o `.sql`.
   3. `npx wrangler d1 execute NOME_DO_BANCO --remote --file=renova-ai-backup-AAAA-MM-DD.sql`
-     (o nome do banco aparece em `npx wrangler d1 list`). Isso substitui os dados atuais pelos da cópia.
+     (o nome do banco aparece em `npx wrangler d1 list`). Isso substitui os dados atuais pelos da cópia (as fotos ficam).

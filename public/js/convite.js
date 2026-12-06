@@ -45,18 +45,26 @@ function foto() {
   return el('div', { class: 'foto vazia', 'aria-hidden': 'true' }, personal.nome.slice(0, 1));
 }
 
+// WhatsApp com DDD: 10 ou 11 dígitos (com ou sem o 55 na frente), a mesma regra do servidor.
+function whatsValido(valor) {
+  const d = String(valor || '').replace(/\D/g, '');
+  return d.length === 10 || d.length === 11 || ((d.length === 12 || d.length === 13) && d.startsWith('55'));
+}
+
 // Etapa 0: guarda os dados básicos e segue para os horários e a anamnese.
-function continuar(evento) {
+async function continuar(evento) {
   evento.preventDefault();
+  if (enviando) return;
   const f = evento.target;
   const nasc = campoNasc.ler();
   basicos = { nome: f.nome.value, whats: f.whats.value, desde: tipoAluno === 'ja_treina' ? f.desde.value : '', dia: f.dia.value, nasc: nasc.valor ?? '' };
-  if (nasc.erro) {
-    erro = nasc.erro;
+  const mostrarErro = (texto) => {
+    erro = texto;
     desenhar(basicos);
     document.querySelector('.erro')?.scrollIntoView({ block: 'center' });
-    return;
-  }
+  };
+  if (!whatsValido(basicos.whats)) return mostrarErro('Confira o WhatsApp, com DDD. Ex.: (62) 900000000');
+  if (nasc.erro) return mostrarErro(nasc.erro);
   if (modalidadesPersonal === 'ambos' && !modalidadeAluno) {
     erro = 'Conte se o seu treino é presencial ou online.';
     desenhar(basicos);
@@ -71,14 +79,32 @@ function continuar(evento) {
   }
   erro = '';
   montarPassos();
-  irPara(passos.length ? 1 : 'enviar');
+  if (!passos.length) return irPara('enviar'); // sem outras etapas: o próprio envio confere tudo
+  // Antes da anamnese: confere se o WhatsApp já está cadastrado, para o aluno não descobrir só no fim.
+  enviando = true;
+  desenhar(basicos);
+  try {
+    await api('convite/' + slug + '/verificar', 'POST', { whatsapp: basicos.whats });
+  } catch (e) {
+    enviando = false;
+    if (e.status !== 409 && e.status !== 400) { irPara(1); return; } // sem conexão agora: segue; o envio confere de novo
+    return mostrarErro(e.message);
+  }
+  enviando = false;
+  irPara(1);
+}
+
+// Redesenha a etapa em que o aluno está. Sem horários nem anamnese, o envio sai da própria etapa 0.
+function telaAtual() {
+  if (etapa === 0) desenhar(basicos);
+  else desenharEtapa();
 }
 
 async function enviar() {
   if (enviando) return;
   enviando = true;
   erro = '';
-  desenharEtapa();
+  telaAtual();
   try {
     const { token } = await api('convite/' + slug, 'POST', {
       nome: basicos.nome,
@@ -108,7 +134,8 @@ async function enviar() {
       etapa = passos.indexOf('horarios') + 1;
       window.scrollTo(0, 0);
     }
-    desenharEtapa();
+    telaAtual();
+    document.querySelector('.erro')?.scrollIntoView({ block: 'center' });
   }
 }
 
@@ -416,7 +443,7 @@ function desenhar(anterior) {
       ),
       erro && el('p', { class: 'erro', role: 'alert' }, erro),
       el('div', { class: 'coluna fim' },
-        el('button', { class: 'botao', type: 'submit' }, passos.length ? 'Continuar' : 'Começar minha jornada'),
+        el('button', { class: 'botao', type: 'submit', disabled: enviando }, enviando ? (passos.length ? 'Conferindo…' : 'Enviando…') : passos.length ? 'Continuar' : 'Começar minha jornada'),
         !passos.length && el('p', { class: 'pequeno suave centro' },
           'Ao continuar, você concorda em compartilhar esses dados com ' + personal.nome + '. ',
           el('a', { href: '/privacidade' }, 'Privacidade')
@@ -456,5 +483,11 @@ try {
     desenhar({ nome: q.get('nome') || '', whats: q.get('whats') ? formatarWhats(q.get('whats')) : '', desde: '', dia: dia >= 1 && dia <= 31 ? String(dia) : '' });
   } else desenhar();
 } catch (e) {
-  if (e) montar(el('h1', {}, 'Convite não encontrado'), el('p', { class: 'suave' }, e.message));
+  if (e) {
+    montar(
+      el('h1', {}, e.status === 404 ? 'Convite não encontrado' : 'Não deu para abrir o convite'),
+      el('p', { class: 'suave' }, e.message),
+      e.status !== 404 && el('button', { class: 'botao', onclick: () => location.reload() }, 'Tentar de novo')
+    );
+  }
 }
