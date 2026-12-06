@@ -193,6 +193,11 @@ function abaResumo() {
       numero('Suspensos', String(u.bloqueada), () => irParaUsuarios('bloqueada')),
       numero('Novos em 30 dias', String(u.novos30))
     ),
+    r.estornados30 > 0 && el('div', { class: 'cartao' },
+      el('h3', {}, 'Estornos'),
+      el('p', { class: 'suave' }, `${r.estornados30} ${r.estornados30 === 1 ? 'pagamento estornado ou contestado' : 'pagamentos estornados ou contestados'} nos últimos 30 dias. O acesso desses personais já foi reduzido pelo período estornado.`),
+      el('button', { class: 'botao claro menor', onclick: () => { filtroPagamentos = 'reembolsado'; trocarAba('pagamentos'); } }, 'Ver pagamentos')
+    ),
     (r.pendentes > 0 || r.divergentes > 0) && el('div', { class: 'cartao' },
       el('h3', {}, 'Pagamentos para olhar'),
       el('p', { class: 'suave' }, [r.pendentes && `${r.pendentes} pendente(s)`, r.divergentes && `${r.divergentes} com valor diferente do plano`].filter(Boolean).join(' e ') + '.'),
