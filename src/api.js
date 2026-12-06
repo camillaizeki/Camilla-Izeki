@@ -140,6 +140,25 @@ function lerCookie(request, nome) {
 const cookieSessao = (token, duracao) =>
   `sessao=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${duracao}`;
 
+// Registro de acesso (Marco Civil da Internet, art. 15): IP, data e hora, guardados por 6 meses.
+// "painel" entra no máximo uma vez por hora para o mesmo IP, para não encher o banco a cada toque.
+async function registrarAcesso(db, request, personalId, evento) {
+  const ip = request.headers.get('cf-connecting-ip') || null;
+  const agente = (request.headers.get('user-agent') || '').slice(0, 200) || null;
+  const agora = new Date();
+  const comando = evento === 'painel'
+    ? db.prepare(
+        'INSERT INTO acessos (personal_id, evento, ip, agente, em) SELECT ?, ?, ?, ?, ? ' +
+          "WHERE NOT EXISTS (SELECT 1 FROM acessos WHERE personal_id = ? AND evento = 'painel' AND ip IS ? AND em > ?)"
+      ).bind(personalId, evento, ip, agente, agora.toISOString(), personalId, ip, new Date(agora.getTime() - 3600 * 1000).toISOString())
+    : db.prepare('INSERT INTO acessos (personal_id, evento, ip, agente, em) VALUES (?, ?, ?, ?, ?)').bind(personalId, evento, ip, agente, agora.toISOString());
+  try {
+    await comando.run();
+  } catch (e) {
+    console.error('registro de acesso', e); // nunca impede o personal de entrar
+  }
+}
+
 async function abrirSessao(db, personalId) {
   const token = aleatorio(32);
   const expira = Math.floor(Date.now() / 1000) + TRINTA_DIAS;
@@ -336,7 +355,7 @@ async function semDuplicado(db, personalId, whatsapp, ignorarId = 0) {
   if (outro) throw new Falha(`Este WhatsApp já está cadastrado (${outro.nome}).`, 409);
 }
 
-const COLUNAS_PAGAMENTO = 'aluno_id, mes, status, vencimento, valor_previsto, recebido_em, valor_recebido';
+const COLUNAS_PAGAMENTO = 'aluno_id, mes, status, vencimento, valor_previsto, recebido_em, valor_recebido, cobrar_na_pausa';
 
 async function pagamentosDe(db, alunoId) {
   const r = await db.prepare(`SELECT ${COLUNAS_PAGAMENTO} FROM pagamentos WHERE aluno_id = ?`).bind(alunoId).all();
@@ -598,6 +617,7 @@ async function rotear(request, env, partes) {
     const id = r.meta.last_row_id;
     await db.batch(FRASES_PADRAO.map((f) => db.prepare("INSERT INTO frases (personal_id, texto, origem) VALUES (?, ?, 'padrao')").bind(id, f)));
     const codigo = await trocarCodigo(db, id);
+    await registrarAcesso(db, request, id, 'criar_conta');
     return json({ ok: true, codigo }, 200, { 'set-cookie': await abrirSessao(db, id) });
   }
 
@@ -619,6 +639,7 @@ async function rotear(request, env, partes) {
     ]);
     // O código usado deixa de valer; a pessoa recebe um novo para guardar.
     const codigo = await trocarCodigo(db, p.id);
+    await registrarAcesso(db, request, p.id, 'redefinir_senha');
     return json({ ok: true, codigo }, 200, { 'set-cookie': await abrirSessao(db, p.id) });
   }
 
@@ -658,6 +679,7 @@ async function rotear(request, env, partes) {
     const motivo = MOTIVOS_EXCLUSAO.includes(d.motivo) ? d.motivo : null;
     const detalhe = String(d.detalhe || '').trim().replace(/\s+/g, ' ').slice(0, 300) || null;
     const doAluno = 'SELECT id FROM alunos WHERE personal_id = ?';
+    await registrarAcesso(db, request, p.id, 'excluir_conta');
     await db.batch([
       db
         .prepare('INSERT INTO contas_excluidas (personal_id, nome, email, plano, situacao, alunos, criada_em, motivo, detalhe, excluida_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -703,6 +725,7 @@ async function rotear(request, env, partes) {
     const p = await db.prepare('SELECT * FROM personais WHERE email = ?').bind(email).first();
     const hash = await hashSenha(String(d.senha || ''), p ? p.senha_sal : 'sem-conta');
     if (!p || !iguais(hash, p.senha_hash)) throw new Falha('E-mail ou senha incorretos.', 401);
+    await registrarAcesso(db, request, p.id, 'entrar');
     return json({ ok: true }, 200, { 'set-cookie': await abrirSessao(db, p.id) });
   }
 
@@ -850,6 +873,7 @@ async function rotear(request, env, partes) {
   // --- Painel ---
   if (a === 'painel' && metodo === 'GET') {
     const p = await personalLogado(request, db);
+    await registrarAcesso(db, request, p.id, 'painel');
     const hoje = hojeBR();
     const alunos = (await db.prepare('SELECT * FROM alunos WHERE personal_id = ? ORDER BY nome COLLATE NOCASE').bind(p.id).all()).results || [];
     const pags = (
@@ -1058,6 +1082,9 @@ async function rotear(request, env, partes) {
       if (aluno.status === 'inativo' && status === 'ativo') gerarDesde = mesAtual; // não cobra o período inativo
       // Voltando de pacote para mensalidade: as mensalidades recomeçam no mês atual, sem cobrar o período de pacote.
       if (aluno.modo === 'pacote' && modo === 'mensal' && aluno.status !== 'novo') gerarDesde = mesAtual;
+      const emPrazo = modo === 'mensal'
+        ? (await db.prepare("SELECT mes FROM pagamentos WHERE aluno_id = ? AND status = 'aberto' AND vencimento >= ?").bind(aluno.id, dataISO(hoje)).all()).results || []
+        : [];
 
       await db.batch([
         db
@@ -1065,11 +1092,11 @@ async function rotear(request, env, partes) {
             'UPDATE alunos SET nome = ?, whatsapp = ?, data_inicio = ?, mes_inicio = ?, valor = ?, dia_venc = ?, base_meses = ?, seq_base = ?, mes_controle = ?, gerar_desde = ?, status = ?, modo = ?, pacote_aulas = ?, modalidade = ?, nascimento = ? WHERE id = ?'
           )
           .bind(nome, whats, dataInicio, mesInicio, valor, dia, base, seqBase, mesControle, gerarDesde, status, modo, pacoteAulas, modalidade, nascimento, aluno.id),
-        // Mensalidades ainda dentro do prazo acompanham o novo valor e o novo dia.
+        // Mensalidades ainda dentro do prazo acompanham o novo valor e o novo dia
+        // (29, 30 e 31 vencem no último dia dos meses mais curtos).
         ...(modo === 'mensal'
-          ? [db
-              .prepare("UPDATE pagamentos SET valor_previsto = ?, vencimento = mes || '-' || ? WHERE aluno_id = ? AND status = 'aberto' AND vencimento >= ?")
-              .bind(valor, String(dia).padStart(2, '0'), aluno.id, dataISO(hoje))]
+          ? emPrazo.map((m) =>
+              db.prepare('UPDATE pagamentos SET valor_previsto = ?, vencimento = ? WHERE aluno_id = ? AND mes = ?').bind(valor, vencimentoDe(m.mes, dia), aluno.id, m.mes))
           : []),
         // Passando para pacote: a mensalidade deste mês ainda em aberto deixa de ser cobrada.
         ...(modo === 'pacote' && aluno.modo !== 'pacote'
@@ -1176,6 +1203,8 @@ async function rotear(request, env, partes) {
         if (data > dataISO(hoje)) throw new Falha('A data do recebimento não pode ser no futuro.');
         const valor = d.valor == null ? previsto : inteiro(d.valor, 1, 10000000, 'valor recebido');
         if (!(valor > 0)) throw new Falha('Informe o valor recebido.');
+        // Lançamento de vários meses: mês que já estava pago fica como está (corrigir é pelo "Corrigir").
+        if (d.seNaoPago && atual?.status === 'confirmado') return json({ ok: true, jaPago: true });
         await comandoPagar(db, aluno, atual, mes, valor, data).run();
         return json({ ok: true });
       }
@@ -1190,10 +1219,12 @@ async function rotear(request, env, partes) {
       }
       if (d.acao === 'reabrir' || d.acao === 'dispensar') {
         // O comprovante usado na baixa desfeita volta a poder ser lançado.
+        // "Voltar a cobrar" um mês em pausa: o mês passa a ser cobrado mesmo com a pausa (não volta sozinho para "pausa").
+        const cobrarNaPausa = d.acao === 'reabrir' && atual.status === 'pausa' ? 1 : null;
         await db.batch([
           db
-            .prepare('UPDATE pagamentos SET status = ?, recebido_em = NULL, valor_recebido = NULL, confirmado_em = NULL WHERE aluno_id = ? AND mes = ?')
-            .bind(d.acao === 'reabrir' ? 'aberto' : 'dispensado', aluno.id, mes),
+            .prepare('UPDATE pagamentos SET status = ?, recebido_em = NULL, valor_recebido = NULL, confirmado_em = NULL, cobrar_na_pausa = ? WHERE aluno_id = ? AND mes = ?')
+            .bind(d.acao === 'reabrir' ? 'aberto' : 'dispensado', cobrarNaPausa, aluno.id, mes),
           db.prepare('DELETE FROM comprovantes WHERE aluno_id = ? AND mes = ?').bind(aluno.id, mes),
         ]);
         return json({ ok: true });
@@ -1500,6 +1531,7 @@ async function rotear(request, env, partes) {
     const configurando = atendePresencial(p) && p.usa_agenda == null;
     const modalidades = modalidadesDo(p);
     if (configurando && metodo === 'POST') throw new Falha(`${p.nome.trim()} está terminando de configurar a agenda. Tente de novo em breve.`, 423);
+    if (metodo === 'GET' && c) throw new Falha('Caminho não encontrado.', 404);
     if (metodo === 'GET' && configurando) return json({ personal: { nome: p.nome, slug: p.slug, temFoto: !!p.foto }, configurando: true });
     if (metodo === 'GET') {
       return json({
@@ -1511,7 +1543,14 @@ async function rotear(request, env, partes) {
           : null,
       });
     }
-    if (metodo === 'POST') {
+    // Primeira etapa do cadastro: confere o WhatsApp antes da anamnese, para o aluno não descobrir o erro só no fim.
+    if (c === 'verificar' && metodo === 'POST') {
+      const whats = normalizarWhats((await corpo(request)).whatsapp);
+      const repetido = await db.prepare('SELECT id FROM alunos WHERE personal_id = ? AND whatsapp = ?').bind(p.id, whats).first();
+      if (repetido) throw new Falha(`Este WhatsApp já está cadastrado com ${p.nome.trim()}. Peça o seu link.`, 409);
+      return json({ ok: true });
+    }
+    if (metodo === 'POST' && !c) {
       const d = await corpo(request);
       const nome = texto(d.nome, 2, 60, 'nome');
       const whats = normalizarWhats(d.whatsapp);

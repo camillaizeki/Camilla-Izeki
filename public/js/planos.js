@@ -179,6 +179,12 @@ function telaCartao(info, redesenhar, aoConfirmar) {
 // "aoConfirmar" é chamado quando o pagamento é aprovado com a tela aberta (Pix ou renovação automática).
 export function blocoPlanos(info, redesenhar, aoConfirmar = () => location.reload()) {
   ultimoRedesenhar = redesenhar;
+  // O código Pix vale 30 minutos: depois disso, volta para a escolha e gera um novo.
+  if (pixAberto && Date.now() - pixAberto.geradoEm > 30 * 60 * 1000) {
+    pararAcompanhamento();
+    pixAberto = null;
+    erroPlano = 'O código Pix anterior venceu. Gere um novo para pagar.';
+  }
   if (pixAberto) return telaPix(redesenhar);
   if (cartaoAberto) return telaCartao(info, redesenhar, aoConfirmar);
   const t = info.planos;
@@ -249,7 +255,7 @@ export function blocoPlanos(info, redesenhar, aoConfirmar = () => location.reloa
           const r = await api('assinatura/checkout', 'POST', { plano, metodo });
           if (r.pix) {
             enviando = false;
-            pixAberto = r;
+            pixAberto = { ...r, geradoEm: Date.now() };
             acompanharPix(aoConfirmar);
             redesenhar();
             return;
