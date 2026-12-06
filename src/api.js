@@ -20,7 +20,7 @@ import { chavesVapid, enderecoValido } from '../lib/webpush.js';
 import { notificarPersonal } from '../lib/avisos.js';
 import { faltantes, ajustesDePausa, filtroDoAluno, resumoDoMes, situacaoMensalidade, vencimentoDe, rotuloMes, serieMensal, posicaoAtual, mesesFuturos, projecaoDoMes } from '../lib/mensalidades.js';
 
-const RESERVADOS = ['api', 'painel', 'aluno', 'convite', 'admin', 'renova', 'renovaai', 'privacidade', 'proposta', 'c', 'a', 'p'];
+const RESERVADOS = ['api', 'painel', 'aluno', 'convite', 'admin', 'renova', 'renovaai', 'privacidade', 'termos', 'proposta', 'c', 'a', 'p'];
 // Modelos de IA, em ordem de preferência: se o primeiro falhar, tenta o seguinte.
 // O antigo @cf/meta/llama-3.1-8b-instruct foi desativado pela Cloudflare em 30/05/2026.
 const MODELOS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast'];

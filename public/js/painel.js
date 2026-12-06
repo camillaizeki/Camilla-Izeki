@@ -215,6 +215,12 @@ function telaConta() {
         el('div', { class: 'grupo-link' }, el('span', { 'aria-hidden': 'true' }, '/c/'), slug),
         el('p', { class: 'pequeno suave link-final' }, 'Seus alunos vão abrir: ', el('span', {}, location.host + '/c/'), previa)
       ),
+      criando && el('label', { class: 'marca' },
+        el('input', { type: 'checkbox', name: 'aceite', required: true }),
+        el('span', { class: 'pequeno' }, 'Li e aceito os ',
+          el('a', { href: '/termos', target: '_blank', rel: 'noopener' }, 'Termos de uso'), ' e a ',
+          el('a', { href: '/privacidade', target: '_blank', rel: 'noopener' }, 'Política de privacidade'), '.')
+      ),
       erro && el('p', { class: 'erro', role: 'alert' }, erro),
       el('button', { class: 'botao', type: 'submit' }, criando ? 'Criar conta' : esqueci ? 'Salvar senha nova' : 'Entrar')
     ),
