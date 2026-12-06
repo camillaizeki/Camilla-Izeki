@@ -5,7 +5,8 @@ import { entregarPagina } from '../lib/pagina.js';
 import { avisosDoDia } from '../lib/avisos.js';
 import { fazerBackup } from '../lib/backup.js';
 
-const CRON_BACKUP = '0 6 * * 0'; // wrangler.jsonc
+// wrangler.jsonc. Na Cloudflare, os dias da semana vão de 1 (domingo) a 7; SUN evita confusão.
+const CRON_AVISOS = '0 11 * * *';
 
 export default {
   async fetch(request, env) {
@@ -34,7 +35,7 @@ export default {
   // Agendamento diário (wrangler.jsonc, "triggers"): aviso de aniversário dos alunos no celular.
   // Cada agendamento roda separado: domingo de madrugada, a cópia de segurança; todo dia, os avisos.
   async scheduled(evento, env, ctx) {
-    if (evento.cron === CRON_BACKUP) {
+    if (evento.cron !== CRON_AVISOS) {
       ctx.waitUntil(fazerBackup(env).then((r) => console.log('backup', JSON.stringify(r))));
       return;
     }

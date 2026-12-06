@@ -27,6 +27,6 @@
   // Todo dia às 11h UTC (8h em Brasília): aviso de aniversário dos alunos.
   // Domingo às 6h UTC (3h em Brasília): cópia de segurança do banco.
   "triggers": {
-    "crons": ["0 11 * * *", "0 6 * * 0"]
+    "crons": ["0 11 * * *", "0 6 * * SUN"]
   }
 }
