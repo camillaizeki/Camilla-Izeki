@@ -169,11 +169,11 @@ Todas as funcionalidades abaixo estão **implementadas e em produção [C]**. Ca
 <a id="f14"></a>
 ## F14 · Agenda e horários vagos
 
-- **Objetivo:** saber na hora os horários livres e quem treina em cada horário.
-- **Fluxo:** aba Agenda: número de vagos, "Enviar horários vagos no WhatsApp", "Copiar mensagem", vagos dia a dia, conflitos, alunos fora da grade, alunos sem horário, mapa da semana (toque mostra ocupantes, "Trocar" e "Colocar um aluno neste horário"), ajustar grade, ligar/desligar a agenda.
-- **Exceções:** grade inválida; encurtar a grade com alunos fora (lista e confirmação); horário cheio; aluno inativo/online.
-- **Regras:** RN-29, RN-31, RN-32, RN-33.
-- **Componentes:** `lib/agenda.js`, `public/js/agenda.js`; `abaAgenda()`, `mapaDaSemana()`, `detalheDoHorario()`, `folhaHorarios()`, `folhaConfigAgenda()` em `painel.js`; rotas `conta/agenda`, `conta/agenda/uso`, `alunos/:id/horarios`.
+- **Objetivo:** saber na hora os horários livres e quem treina em cada horário, e decidir onde abrir ou fechar horários.
+- **Fluxo:** aba Agenda: número de vagos, "Enviar horários vagos no WhatsApp", "Copiar mensagem", **cartão de ocupação** (total, por dia, por período do dia com "Ajustar períodos", maiores janelas livres, vagas presas por pausa), vagos dia a dia, conflitos, alunos fora da grade, alunos sem horário, mapa da semana com os nomes (dupla "Lia / Darlan", turma "Lia +2", compromissos pelo nome; toque mostra ocupantes, "Trocar", "Colocar um aluno neste horário" e, em horário vazio, "Reservar este horário para mim"; num compromisso, "Liberar este horário"), **Baixar minha semana** (imagem, imprimir ou salvar em PDF, planilha), ajustar grade (períodos e **horários avulsos** de cada dia), ligar/desligar a agenda. Na aba Início, o cartão de vagos mostra "Semana x% ocupada".
+- **Exceções:** grade inválida; aula avulsa que começa antes de a anterior terminar; encurtar a grade com alunos ou compromissos fora (lista e confirmação); horário cheio; reservar horário com aluno; colocar aluno em horário reservado; aluno inativo/online.
+- **Regras:** RN-29, RN-31, RN-32, RN-33, RN-51, RN-52, RN-53.
+- **Componentes:** `lib/agenda.js`, `public/js/agenda.js` (`resumoOcupacao()`, `textoDaCelula()`, `nomesCurtos()`); `abaAgenda()`, `mapaDaSemana()`, `detalheDoHorario()`, `blocoReservar()`, `detalheDoCompromisso()`, `cartaoOcupacao()`, `folhaFaixas()`, `imagemDaSemana()`, `imprimirSemana()`, `baixarPlanilhaDaSemana()`, `folhaHorarios()`, `folhaConfigAgenda()` em `painel.js`; rotas `conta/agenda`, `conta/agenda/uso`, `conta/agenda/compromissos`, `conta/agenda/faixas`, `alunos/:id/horarios`.
 
 <a id="f15"></a>
 ## F15 · Anamnese

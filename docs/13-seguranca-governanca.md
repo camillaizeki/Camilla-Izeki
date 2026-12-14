@@ -20,6 +20,7 @@ Este documento não contém senhas, tokens, chaves ou dados pessoais.
 | Pagamentos do aluno ao personal | aluno | financeiro | `pagamentos`, `pacotes` | personal |
 | Hash de comprovante, pagadores lembrados | aluno/terceiro | pessoal | `comprovantes`, `pagadores` | só hash do ID Pix; imagem nunca sai do celular |
 | Registros de acesso (IP, data, hora, navegador) | personal | pessoal | `acessos` | 6 meses (Marco Civil) |
+| Grade da semana baixada (imagem, PDF, planilha) com nomes dos alunos e compromissos | aluno/personal | pessoal | gerada no aparelho do personal; não é guardada nem enviada ao servidor | o personal decide com quem compartilha; para quem quer contratar, a mensagem de vagos não tem nomes (RN-29, RN-53) |
 | Inscrições de push | personal | técnico | `push_inscricoes` | só serviços conhecidos |
 | Pagamentos da assinatura | personal | financeiro/fiscal | `assinatura_pagamentos` | dados de cartão nunca passam pelo app (token do Mercado Pago) |
 
@@ -75,7 +76,7 @@ Este documento não contém senhas, tokens, chaves ou dados pessoais.
 
 ## 13.6 Validação de entradas
 
-- Servidor valida todos os campos (`texto`, `inteiro`, `dataValida`, `normalizarWhats`, `validarAgenda`, `validarHorarios`, `validarAnamnese`, `validarModelo`, `cpfValido`, `lerChave`, `validarConfig`), com limites de tamanho e de quantidade.
+- Servidor valida todos os campos (`texto`, `inteiro`, `dataValida`, `normalizarWhats`, `validarAgenda`, `validarCompromissos`, `validarFaixas`, `validarHorarios`, `validarAnamnese`, `validarModelo`, `cpfValido`, `lerChave`, `validarConfig`), com limites de tamanho e de quantidade.
 - SQL sempre parametrizado (`prepare().bind()`); nomes de tabela interpolados só a partir de listas fixas no código.
 - Corpo limitado a 800 KB; foto só `data:image/jpeg;base64` até 600 mil caracteres.
 - Front-end monta a interface com `el()` (texto, nunca HTML); o leitor de comprovantes usa `esc()` antes de `innerHTML`.

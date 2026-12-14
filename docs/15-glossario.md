@@ -30,7 +30,11 @@
 | **Sequência** | Meses pagos seguidos | RN-20 |
 | **Conquista / arte** | Imagem para o aluno compartilhar | F18, F19 |
 | **Lembrete** | Mensagem leve enviada pelo WhatsApp do personal | F12 |
-| **Agenda / grade de atendimento** | Dias e períodos em que o personal atende, divididos pela duração da aula | F14 |
+| **Agenda / grade de atendimento** | Dias e períodos em que o personal atende, divididos pela duração da aula, mais os horários avulsos | F14 |
+| **Horário avulso** | Aula com início livre num dia (ex.: 7h30 num dia de hora em hora), para horários quebrados ou outro local | F14, RN-31 |
+| **Compromisso** | Horário da grade reservado pelo personal (treino, outro local, indisponível); não tem vaga | F14, RN-51 |
+| **Ocupação / período do dia** | Vagas ocupadas ÷ vagas da semana, no total, por dia e por período (manhã, almoço… definidos pelo personal) | F14, RN-52 |
+| **Janela livre** | Dois ou mais horários vazios seguidos num dia | F14, RN-52 |
 | **Horário vago / livre** | Horário da grade com vaga | F14 |
 | **Conflito** | Horário com mais alunos que vagas | RN-29 |
 | **Modalidade** | Presencial ou online | RN-33 |

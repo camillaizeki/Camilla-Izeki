@@ -49,7 +49,9 @@ Legenda de autenticação: **P** = personal logado e com acesso; **P\*** = perso
 | `PUT /api/conta` | P | `{ nome, pixTipo, pixChave, pixNome, pixCidade, tom }` | `{ ok }` | RN-25 |
 | `PUT /api/conta/modalidades` | P | `{ modalidades: 'presencial' \| 'online' \| 'ambos' }` | `{ modalidades }` | RN-33 |
 | `PUT /api/conta/anamnese` | P | `{ ativa: boolean }` | `{ anamneseAtiva }` | RN-34 |
-| `PUT /api/conta/agenda` | P | `{ duracao, vagas, dias: { "1": [["06:00","12:00"]] }, tirarForaDaGrade? }` | `{ agenda, removidos }`; 409 `{ codigo: 'fora_da_grade', afetados }` | RN-31 |
+| `PUT /api/conta/agenda` | P | `{ duracao, vagas, dias: { "1": [["06:00","12:00"]] }, avulsos?: { "2": ["07:30"] }, tirarForaDaGrade? }` | `{ agenda, removidos }` (compromissos e faixas salvos são mantidos); 409 `{ codigo: 'fora_da_grade', afetados, compromissos }` | RN-31 |
+| `PUT /api/conta/agenda/compromissos` | P | `{ compromissos: [{ dia, hora, nome }] }` (lista inteira) | `{ agenda }`; 400 sem grade ou dado inválido; 409 `{ codigo: 'ocupado' }` se um compromisso novo cai em horário com aluno | RN-51 |
+| `PUT /api/conta/agenda/faixas` | P | `{ faixas: [{ nome, ate }] }` (o último `ate` é ignorado: vai até 24:00) | `{ agenda }`; 400 sem grade ou dado inválido | RN-52 |
 | `PUT /api/conta/agenda/uso` | P | `{ usa: boolean }` | `{ usaAgenda }` | RN-31 |
 | `PUT /api/conta/proposta` | P | modelo da proposta (ver F16) | `{ proposta }` | RN-35 |
 | `GET /api/conta/exportar?formato=completo\|alunos\|pagamentos` | P\* | — | arquivo JSON ou CSV (anexo) | RN-43 |
