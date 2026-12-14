@@ -1,10 +1,10 @@
 // Painel do personal: renovações, agenda, novos alunos, arte e conta.
-import { api, el, icone, campo, meses, reais, paraCentavos, copiar, montar, formatarWhats, mascararWhats } from './comum.js';
+import { api, el, icone, campo, meses, reais, paraCentavos, copiar, montar, formatarWhats, mascararWhats, avisoFlutuante } from './comum.js';
 import { iniciarInstalacao, avisoInstalar, secaoInstalar } from './instalar.js';
 import { blocoPlanos, blocoRenovacao, textoSituacao, voltaDoCheckout, avisoPagamento, ocupado } from './planos.js';
 import { cartaoSuporte, botoesSuporte } from './suporte.js';
 import { abrirLeitorComprovante, abrirSeCompartilhado } from '../comprovante/leitor-ui.js';
-import { DIAS, DIAS_CURTOS, ORDEM_DIAS, DURACOES, rotuloHora, chaveHorario, horariosDaGrade, horariosDoDia, resumoHorarios, textoHorariosLivres, minutos, paraHora, nomesCurtos, textoDaCelula, resumoOcupacao, faixasDa, FAIXAS_PADRAO } from './agenda.js';
+import { DIAS, DIAS_CURTOS, ORDEM_DIAS, DURACOES, rotuloHora, chaveHorario, horariosDaGrade, horariosDoDia, resumoHorarios, textoHorariosLivres, minutos, paraHora, problemasDaAgenda, periodosDosHorarios, MAX_PERIODOS, MAX_AVULSOS, nomesCurtos, textoDaCelula, resumoOcupacao, faixasDa, FAIXAS_PADRAO } from './agenda.js';
 import { aniversariantesDoDia, proximosAniversarios, mensagemParabens, juntarNomes, rotuloNascimento, ehAniversario } from './aniversario.js';
 import { campoAniversario } from './campo-aniversario.js';
 import { estadoDoPush, ativarPush, desativarPush, confirmarInscricao, testarPush } from './notificacoes.js';
@@ -231,6 +231,20 @@ function cartaoApagarConta() {
 // Leva a tela até a mensagem de erro: a pessoa pode estar lá embaixo e achar que nada aconteceu.
 function mostrarErro() {
   if (erro) document.querySelector('.erro[role="alert"]')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+// Todo erro novo fica à vista de quem está na tela: a tela rola até a mensagem; se ela não estiver desenhada
+// em lugar nenhum, aparece um aviso no pé da tela. Chamado ao fim de cada desenho.
+let erroAvisado = '';
+function avisarErroNovo() {
+  if (!erro) { erroAvisado = ''; return; }
+  if (erro === erroAvisado) return;
+  erroAvisado = erro;
+  requestAnimationFrame(() => {
+    const alvo = document.querySelector('.erro[role="alert"]');
+    if (alvo) alvo.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    else avisoFlutuante(erro);
+  });
 }
 
 async function agir(funcao) {
@@ -2739,60 +2753,89 @@ const PADRAO_AGENDA = () => ({
   dias: Object.fromEntries([1, 2, 3, 4, 5].map((d) => [d, [['06:00', '12:00'], ['16:00', '21:00']]])),
 });
 
+// Um dia é "em sequência" (períodos divididos pela duração da aula) ou "horários quebrados" (cada aula com o seu início).
+// Dia antigo com os dois juntos abre como horários quebrados, com os mesmos horários.
 function abrirConfigAgenda() {
   erro = '';
-  folha = { tipo: 'agenda', rascunho: JSON.parse(JSON.stringify(dados.personal.agenda || PADRAO_AGENDA())), nova: !dados.personal.agenda };
+  const r = JSON.parse(JSON.stringify(dados.personal.agenda || PADRAO_AGENDA()));
+  r.dias = r.dias || {};
+  for (const d of Object.keys(r.avulsos || {})) {
+    if (r.dias[d]?.length && r.avulsos[d]?.length) {
+      r.avulsos[d] = horariosDoDia(r, Number(d)).map((h) => h.hora);
+      delete r.dias[d];
+    }
+  }
+  folha = { tipo: 'agenda', rascunho: r, nova: !dados.personal.agenda };
   desenhar();
 }
 
+const quebradoNoDia = (r, dia) => (r.avulsos?.[dia]?.length || 0) > 0;
+const atendeNoDia = (r, dia) => (r.dias[dia]?.length || 0) > 0 || quebradoNoDia(r, dia);
+// "Terça: a aula das 7h30…" vira "A aula das 7h30…" dentro do cartão do dia.
+const semNomeDoDia = (msg, dia) => {
+  const t = msg.startsWith(DIAS[dia] + ': ') ? msg.slice(DIAS[dia].length + 2) : msg;
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
 function folhaConfigAgenda() {
   const r = folha.rascunho;
+  const { problemas } = problemasDaAgenda(r);
+  const problemaDoDia = (dia) => problemas.find((x) => x.dia === dia);
+  // Qualquer mudança redesenha a janela (a rolagem é mantida): contagem, erros e aviso ficam sempre em dia.
+  const alterou = () => { folha.afetados = null; folha.avisoModo = null; erro = ''; desenhar(); };
   const copiaDe = (lista) => lista.map((p) => [...p]);
-  const ultimoDia = () => ORDEM_DIAS.map((d) => r.dias[d]).filter((x) => x?.length).pop();
-  const contagem = el('p', { class: 'aviso', 'aria-live': 'polite' });
-  // Mudou algo depois do aviso de alunos fora do atendimento: o aviso deixa de valer.
-  const mudou = () => {
-    if (!folha.afetados) return;
-    folha.afetados = null;
-    document.getElementById('fora-da-grade')?.remove();
-    document.querySelector('.folha .botao[hidden]')?.removeAttribute('hidden');
-  };
-  const contar = () => {
-    const n = horariosDaGrade(r).length;
-    contagem.textContent = n
-      ? `Sua semana fica com ${n} ${n === 1 ? 'horário' : 'horários'} de ${r.duracao} min${r.vagas > 1 ? ` e ${n * r.vagas} vagas` : ''}.`
-      : 'Ligue pelo menos um dia de atendimento.';
-  };
-  contar();
+  const ultimoDia = () => ORDEM_DIAS.filter((d) => atendeNoDia(r, d)).pop();
+  const n = horariosDaGrade(r).length;
   // Lista própria em 24 horas, separada por turno. O relógio nativo do celular (type="time") muda de aparelho
   // para aparelho: em uns aparece AM/PM, em outros as horas da manhã ficam no círculo de dentro do mostrador,
   // e o personal achava que só existiam horários a partir das 12h.
-  // Horário avulso usa passo de 5 min: é para encaixar aulas em horários quebrados.
-  const hora = (periodo, i, rotulo, passo = 15) => el('select', {
+  // Nos horários quebrados o passo é de 5 min: a aula começa na hora exata que o personal escolher.
+  const hora = (lista, i, rotulo, passo = 15) => el('select', {
     'aria-label': rotulo, required: true,
-    onchange: (e) => { periodo[i] = e.target.value; mudou(); contar(); },
+    onchange: (e) => { lista[i] = e.target.value; alterou(); },
   }, TURNOS.map(([nome, de, ate]) => {
     const opcoes = [];
     for (let m = de; m < ate; m += passo) opcoes.push(paraHora(m));
     // Horário salvo fora da lista (ex.: 06:10, digitado no relógio antigo) continua aparecendo.
-    if (periodo[i] && !opcoes.includes(periodo[i]) && minutos(periodo[i]) >= de && minutos(periodo[i]) < ate) opcoes.push(periodo[i]);
-    return el('optgroup', { label: nome }, opcoes.sort().map((h) => el('option', { value: h, selected: h === periodo[i] }, h)));
+    if (lista[i] && !opcoes.includes(lista[i]) && minutos(lista[i]) >= de && minutos(lista[i]) < ate) opcoes.push(lista[i]);
+    return el('optgroup', { label: nome }, opcoes.sort().map((h) => el('option', { value: h, selected: h === lista[i] }, h)));
   }));
   const proximo = (lista) => {
     const fim = lista.length ? minutos(lista[lista.length - 1][1]) : 6 * 60;
     const ini = Math.min(fim + 60, 20 * 60);
     return [paraHora(ini), paraHora(Math.min(ini + 3 * 60, 23 * 60))];
   };
-  // Sugestão para um horário avulso novo: logo depois da última aula do dia.
-  const proximoAvulso = (dia) => {
-    const ultimo = horariosDoDia(r, dia).pop();
-    return ultimo ? paraHora(Math.min(minutos(ultimo.hora) + r.duracao + 30, 23 * 60)) : '07:00';
+  // Próxima aula sugerida: logo depois da última do dia.
+  const proximaAula = (horas) => {
+    const ultima = [...horas].sort().pop();
+    return ultima ? paraHora(Math.min(minutos(ultima) + r.duracao, 23 * 60)) : '07:00';
+  };
+  const mudarModo = (dia, quebrado) => {
+    if (quebrado === quebradoNoDia(r, dia)) return;
+    if (quebrado) {
+      const horas = horariosDoDia(r, dia).map((h) => h.hora);
+      r.avulsos = r.avulsos || {};
+      r.avulsos[dia] = horas.length ? horas : ['07:00'];
+      delete r.dias[dia];
+      return alterou();
+    }
+    const periodos = periodosDosHorarios(r.avulsos[dia], r.duracao);
+    if (!periodos) {
+      folha.avisoModo = { dia, msg: 'Esses horários não cabem em até 4 períodos seguidos. Tire algumas aulas e tente de novo.' };
+      return desenhar();
+    }
+    r.dias[dia] = periodos;
+    delete r.avulsos[dia];
+    alterou();
   };
   const linhaDia = (dia) => {
     const periodos = r.dias[dia] || [];
-    const soltos = r.avulsos?.[dia] || [];
-    const atende = periodos.length > 0 || soltos.length > 0;
-    return el('div', { class: 'agenda-config-dia' },
+    const quebrado = quebradoNoDia(r, dia);
+    const aulas = r.avulsos?.[dia] || [];
+    const atende = atendeNoDia(r, dia);
+    const problema = problemaDoDia(dia);
+    const aviso = folha.avisoModo?.dia === dia ? folha.avisoModo.msg : null;
+    return el('div', { class: 'agenda-config-dia' + (problema ? ' com-erro' : ''), id: `config-dia-${dia}` },
       el('div', { class: 'linha entre' },
         el('strong', {}, DIAS[dia]),
         el('div', { class: 'filtros' },
@@ -2800,85 +2843,107 @@ function folhaConfigAgenda() {
             type: 'button', class: 'filtro', 'aria-pressed': String(atende === valor),
             onclick: () => {
               if (valor === atende) return;
-              if (valor) r.dias[dia] = copiaDe(ultimoDia() || [['06:00', '12:00']]);
-              else { delete r.dias[dia]; if (r.avulsos) delete r.avulsos[dia]; }
-              folha.afetados = null; desenhar();
+              if (valor) {
+                const base = ultimoDia();
+                if (base != null && quebradoNoDia(r, base)) { r.avulsos[dia] = [...r.avulsos[base]]; }
+                else r.dias[dia] = copiaDe(base != null ? r.dias[base] : [['06:00', '12:00']]);
+              } else { delete r.dias[dia]; if (r.avulsos) delete r.avulsos[dia]; }
+              alterou();
             },
           }, rotulo))
         )
       ),
-      atende && periodos.map((p, i) => el('div', { class: 'periodo' },
+      atende && el('div', { class: 'modo-dia', role: 'group', 'aria-label': `Como são as aulas de ${DIAS[dia]}` },
+        [[false, 'Aulas em sequência'], [true, 'Horários quebrados']].map(([valor, rotulo]) => el('button', {
+          type: 'button', class: 'filtro', 'aria-pressed': String(quebrado === valor), onclick: () => mudarModo(dia, valor),
+        }, rotulo))
+      ),
+      atende && el('p', { class: 'pequeno suave', style: 'margin: 0' }, quebrado
+        ? `Escolha o início de cada aula (de ${r.duracao} min). Serve para horários quebrados ou locais diferentes.`
+        : `Início e fim do atendimento: as aulas saem a cada ${r.duracao} min.`),
+      atende && !quebrado && periodos.map((p, i) => el('div', { class: 'periodo' },
         hora(p, 0, `${DIAS[dia]}, início do período ${i + 1}`),
         el('span', { class: 'suave pequeno' }, 'às'),
         hora(p, 1, `${DIAS[dia]}, fim do período ${i + 1}`),
         el('button', {
           type: 'button', class: 'icone-botao', 'aria-label': `Tirar o período ${i + 1} de ${DIAS[dia]}`,
-          onclick: () => { periodos.splice(i, 1); if (!periodos.length) delete r.dias[dia]; folha.afetados = null; desenhar(); },
+          onclick: () => { periodos.splice(i, 1); if (!periodos.length) delete r.dias[dia]; alterou(); },
         }, '×')
       )),
-      atende && periodos.length < 4 && el('button', {
+      atende && !quebrado && periodos.length < MAX_PERIODOS && el('button', {
         type: 'button', class: 'link pequeno', style: 'align-self: flex-start',
-        onclick: () => { r.dias[dia] = periodos; periodos.push(proximo(periodos)); folha.afetados = null; desenhar(); },
+        onclick: () => { r.dias[dia] = periodos; periodos.push(proximo(periodos)); alterou(); },
       }, '+ Outro período (ex.: tarde ou noite)'),
-      atende && soltos.length > 0 && el('p', { class: 'pequeno suave', style: 'margin: 4px 0 0' }, 'Horários avulsos'),
-      atende && soltos.map((h, i) => el('div', { class: 'periodo avulso' },
-        hora(soltos, i, `${DIAS[dia]}, horário avulso ${i + 1}`, 5),
-        el('span', { class: 'suave pequeno' }, `aula de ${r.duracao} min`),
+      atende && quebrado && aulas.map((h, i) => el('div', { class: 'periodo avulso' },
+        hora(aulas, i, `${DIAS[dia]}, início da aula ${i + 1}`, 5),
+        el('span', { class: 'suave pequeno' }, `até ${rotuloHora(paraHora(Math.min(minutos(h) + r.duracao, 24 * 60)))}`),
         el('button', {
-          type: 'button', class: 'icone-botao', 'aria-label': `Tirar o horário avulso ${i + 1} de ${DIAS[dia]}`,
-          onclick: () => { soltos.splice(i, 1); if (!soltos.length) delete r.avulsos[dia]; folha.afetados = null; desenhar(); },
+          type: 'button', class: 'icone-botao', 'aria-label': `Tirar a aula ${i + 1} de ${DIAS[dia]}`,
+          onclick: () => { aulas.splice(i, 1); if (!aulas.length) delete r.avulsos[dia]; alterou(); },
         }, '×')
       )),
-      atende && soltos.length < 16 && el('button', {
+      atende && quebrado && aulas.length < MAX_AVULSOS && el('button', {
         type: 'button', class: 'link pequeno', style: 'align-self: flex-start',
-        onclick: () => {
-          r.avulsos = r.avulsos || {};
-          r.avulsos[dia] = [...soltos, proximoAvulso(dia)];
-          folha.afetados = null; desenhar();
-        },
-      }, '+ Horário avulso (ex.: 7h30 em outro local)')
+        onclick: () => { aulas.push(proximaAula(aulas)); alterou(); },
+      }, '+ Outra aula'),
+      problema && el('p', { class: 'erro-dia', role: 'alert' }, semNomeDoDia(problema.msg, dia)),
+      aviso && el('p', { class: 'erro-dia', role: 'alert' }, aviso)
     );
   };
-  const rotuloVagas = el('strong', {}, String(r.vagas));
-  const mudarVagas = (passo) => () => { r.vagas = Math.min(20, Math.max(1, r.vagas + passo)); rotuloVagas.textContent = String(r.vagas); mudou(); contar(); };
-  const duracao = el('select', { id: 'agDuracao', onchange: (e) => { r.duracao = Number(e.target.value); mudou(); contar(); } },
+  const duracao = el('select', { id: 'agDuracao', onchange: (e) => { r.duracao = Number(e.target.value); alterou(); } },
     DURACOES.map((m) => el('option', { value: String(m), selected: r.duracao === m }, `${m} min`)));
-
+  // Salvar com problema: não vai ao servidor; leva o personal até o primeiro dia com erro.
+  const irParaProblema = () => {
+    const p = problemas[0];
+    const alvo = p?.dia != null ? document.getElementById(`config-dia-${p.dia}`) : document.getElementById('agDuracao');
+    alvo?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    alvo?.querySelector('select, button')?.focus({ preventScroll: true });
+  };
   return [
     folha.primeira && el('p', { class: 'aviso' }, 'Antes de começar: configure seus horários de atendimento. Com eles, você vê a qualquer momento seus horários vagos, e o aluno informa o horário dele no link de cadastro.'),
     el('h2', {}, folha.nova ? 'Seus horários de atendimento' : 'Dias e horários de atendimento'),
-    el('p', { class: 'suave' }, 'Informe o início e o fim do seu atendimento em cada dia. Os horários saem divididos pelo tempo de cada aula, e nenhum horário fora disso pode ser usado, nem por você nem pelo aluno no cadastro.'),
-    el('p', { class: 'pequeno suave' }, 'Atende em horários quebrados, como 7h30 num dia que vai de hora em hora, ou em outro local? Use "Horário avulso" no dia: a aula começa na hora que você escolher.'),
-    erro && el('p', { class: 'erro', role: 'alert' }, erro),
+    el('p', { class: 'suave' }, 'Para cada dia, escolha se as aulas são em sequência (início e fim do atendimento) ou em horários quebrados (o início de cada aula). Nenhum horário fora disso pode ser usado, nem por você nem pelo aluno no cadastro.'),
     el('div', { class: 'dupla' },
       el('div', { class: 'campo' }, el('label', { for: 'agDuracao' }, 'Duração da aula'), duracao),
       el('div', { class: 'campo' },
         el('span', { class: 'rotulo-campo' }, 'Alunos por horário'),
         el('div', { class: 'contador' },
-          el('button', { type: 'button', class: 'icone-botao', 'aria-label': 'Menos um aluno por horário', onclick: mudarVagas(-1) }, '−'),
-          rotuloVagas,
-          el('button', { type: 'button', class: 'icone-botao', 'aria-label': 'Mais um aluno por horário', onclick: mudarVagas(1) }, '+')
+          el('button', { type: 'button', class: 'icone-botao', 'aria-label': 'Menos um aluno por horário', onclick: () => { r.vagas = Math.max(1, r.vagas - 1); alterou(); } }, '−'),
+          el('strong', {}, String(r.vagas)),
+          el('button', { type: 'button', class: 'icone-botao', 'aria-label': 'Mais um aluno por horário', onclick: () => { r.vagas = Math.min(20, r.vagas + 1); alterou(); } }, '+')
         )
       )
     ),
     el('p', { class: 'pequeno suave', style: 'margin-top: -4px' }, '1 para aula individual. Use mais se você atende em dupla ou grupo no mesmo horário.'),
     el('div', {}, ORDEM_DIAS.map(linhaDia)),
-    (r.dias[1]?.length > 0 || r.avulsos?.[1]?.length > 0) && el('button', {
+    atendeNoDia(r, 1) && el('button', {
       type: 'button', class: 'link pequeno', style: 'align-self: flex-start',
       onclick: () => {
         [2, 3, 4, 5].forEach((d) => {
           if (r.dias[1]?.length) r.dias[d] = copiaDe(r.dias[1]); else delete r.dias[d];
-          if (r.avulsos?.[1]?.length) r.avulsos[d] = [...r.avulsos[1]]; else if (r.avulsos) delete r.avulsos[d];
+          if (quebradoNoDia(r, 1)) r.avulsos[d] = [...r.avulsos[1]]; else if (r.avulsos) delete r.avulsos[d];
         });
-        folha.afetados = null; desenhar();
+        alterou();
       },
     }, 'Repetir os horários de segunda de terça a sexta'),
-    contagem,
+    el('p', { class: 'aviso', 'aria-live': 'polite' }, n
+      ? `Sua semana fica com ${n} ${n === 1 ? 'horário' : 'horários'} de ${r.duracao} min${r.vagas > 1 ? ` e ${n * r.vagas} vagas` : ''}.`
+      : 'Ligue pelo menos um dia de atendimento.'),
     avisoForaDaGrade(),
+    // Problemas e erros do servidor ficam aqui, junto do botão, e não no topo da janela.
+    problemas.length > 0 && el('div', { class: 'cartao alerta-saude', id: 'problemas-agenda', role: 'alert' },
+      el('p', { style: 'font-weight: 700; margin: 0' }, problemas.length === 1 ? 'Corrija antes de salvar:' : `Corrija ${problemas.length} pontos antes de salvar:`),
+      el('ul', { class: 'pequeno', style: 'margin: 0; padding-left: 18px' },
+        problemas.map((p) => el('li', {}, p.dia != null
+          ? el('button', { type: 'button', class: 'link pequeno', style: 'text-align: left', onclick: () => document.getElementById(`config-dia-${p.dia}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, p.msg)
+          : p.msg)))
+    ),
+    erro && el('p', { class: 'erro', role: 'alert' }, erro),
     el('button', {
       class: 'botao',
       hidden: !!folha.afetados,
-      onclick: () => salvarAgenda(false),
+      'aria-disabled': problemas.length ? 'true' : null,
+      onclick: () => (problemas.length ? irParaProblema() : salvarAgenda(false)),
     }, folha.nova ? 'Salvar meus horários' : 'Salvar'),
     folha.primeira
       ? [
@@ -2929,6 +2994,7 @@ async function salvarAgenda(tirarForaDaGrade) {
     erro = e.message;
   }
   desenhar();
+  mostrarErro();
 }
 
 function avisoForaDaGrade() {
@@ -3401,6 +3467,7 @@ function desenhar() {
   );
   if (rolagem) document.querySelector('.folha').scrollTop = rolagem;
   sincronizarHistorico();
+  avisarErroNovo();
 }
 
 iniciarInstalacao(() => {

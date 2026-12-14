@@ -110,8 +110,11 @@ No **Android**, com o app instalado, dá para **compartilhar** o comprovante dir
 
 **Configurar:** Agenda → **Montar minha agenda** (ou **Ajustar dias e horários de atendimento**):
 - **Duração da aula** (30 a 90 min) e **Alunos por horário** (1 para individual).
-- Para cada dia: **Atende** ou **Folga**; início e fim de cada período (até 4 por dia, ex.: manhã e noite). **"Repetir os horários de segunda de terça a sexta"** agiliza.
-- **Horário avulso**: para aulas que começam fora do passo da grade (ex.: 7h30 num dia de hora em hora, ou em outro local), toque em **+ Horário avulso** no dia e escolha a hora (de 5 em 5 minutos). Um dia pode ter só horários avulsos. O app não deixa uma aula começar antes de a anterior terminar.
+- Para cada dia: **Atende** ou **Folga** e, se atende, como são as aulas:
+    - **Aulas em sequência**: início e fim de cada período (até 4 por dia, ex.: manhã e noite); as aulas saem divididas pela duração.
+    - **Horários quebrados**: o início de cada aula (de 5 em 5 minutos), para aulas fora do passo da grade (ex.: 7h30 num dia de hora em hora) ou em locais diferentes. **+ Outra aula** acrescenta. Trocar de um modo para o outro mantém os mesmos horários sempre que dá.
+- **"Repetir os horários de segunda de terça a sexta"** agiliza.
+- Erros aparecem **no próprio dia**, em vermelho, enquanto você edita (ex.: "A aula das 6h30 começa antes de terminar a das 6h"), e numa lista junto do **Salvar**. Com erro, tocar em **Salvar** leva até o dia que precisa de ajuste.
 - Se a grade nova deixar alunos ou compromissos de fora, o app mostra quais; confirme ou volte para ajustar.
 
 **Usar:**

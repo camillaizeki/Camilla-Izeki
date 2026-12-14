@@ -1,6 +1,82 @@
 // Funções usadas por todas as telas.
 
+// Sinal de "processando": enquanto uma gravação (POST, PUT, DELETE) e a recarga que vem logo depois estão em
+// andamento, uma barra corre no topo da tela e o botão tocado mostra que está trabalhando e não aceita outro toque.
+// Leituras fora de uma gravação (ex.: conferência do Pix a cada poucos segundos) não mostram nada.
+let pendentes = 0;
+let acaoAtiva = false;
+let ultimoToque = { botao: null, em: 0 };
+let botaoOcupado = null;
+let fimDaAcao = null;
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('button, a.botao');
+    if (b) ultimoToque = { botao: b, em: Date.now() };
+  }, true);
+  document.addEventListener('submit', (e) => {
+    ultimoToque = { botao: e.submitter || e.target.querySelector('[type="submit"]'), em: Date.now() };
+  }, true);
+}
+
+function comecarProcesso(metodo) {
+  if (typeof document === 'undefined') return false;
+  if (metodo === 'GET' && !acaoAtiva) return false;
+  pendentes += 1;
+  clearTimeout(fimDaAcao);
+  if (!acaoAtiva) {
+    acaoAtiva = true;
+    document.body.classList.add('processando');
+    const b = ultimoToque.botao;
+    if (b && b.isConnected && Date.now() - ultimoToque.em < 2000) {
+      botaoOcupado = { no: b, desligado: b.disabled };
+      b.classList.add('carregando');
+      b.setAttribute('aria-busy', 'true');
+      if ('disabled' in b) b.disabled = true;
+    }
+  }
+  return true;
+}
+
+function terminarProcesso() {
+  pendentes = Math.max(0, pendentes - 1);
+  if (pendentes) return;
+  // Espera um instante: a recarga que vem depois da gravação ainda faz parte da mesma ação.
+  fimDaAcao = setTimeout(() => {
+    if (pendentes) return;
+    acaoAtiva = false;
+    document.body.classList.remove('processando');
+    if (botaoOcupado?.no.isConnected) {
+      botaoOcupado.no.classList.remove('carregando');
+      botaoOcupado.no.removeAttribute('aria-busy');
+      if ('disabled' in botaoOcupado.no) botaoOcupado.no.disabled = botaoOcupado.desligado;
+    }
+    botaoOcupado = null;
+  }, 250);
+}
+
+// Aviso que aparece por cima, no pé da tela, para um erro que a pessoa não estaria vendo onde está.
+export function avisoFlutuante(texto) {
+  document.getElementById('aviso-flutuante')?.remove();
+  if (!texto) return;
+  const fechar = () => caixa.remove();
+  const caixa = el('div', { id: 'aviso-flutuante', class: 'aviso-flutuante', role: 'alert' },
+    el('span', {}, texto),
+    el('button', { type: 'button', class: 'aviso-flutuante-fechar', 'aria-label': 'Fechar aviso', onclick: fechar }, '×')
+  );
+  document.body.append(caixa);
+  setTimeout(() => { if (caixa.isConnected) caixa.classList.add('saindo'); setTimeout(fechar, 300); }, 7000);
+}
+
 export async function api(caminho, metodo = 'GET', dados) {
+  const contou = comecarProcesso(metodo);
+  try {
+    return await chamarApi(caminho, metodo, dados);
+  } finally {
+    if (contou) terminarProcesso();
+  }
+}
+
+async function chamarApi(caminho, metodo, dados) {
   let resposta;
   try {
     resposta = await fetch('/api/' + caminho, {

@@ -71,6 +71,7 @@ Documentação integrada de negócio, requisitos, arquitetura e operação do **
 | Data | Mudança |
 |---|---|
 | 06/12/2026 | Criação da documentação completa (estado após os PRs #28 e #29) |
+| 14/12/2026 | Grade: escolha por dia entre aulas em sequência e horários quebrados, erro no próprio dia e junto do Salvar; sinal de processando em todas as gravações e erro sempre à vista (RF-44 e RNF-17) |
 | 14/12/2026 | Exemplos dos campos sem nomes comerciais de lugares, academias e certificações (modelo da proposta e manual)|
 | 14/12/2026 | Prévias por branch (Worker Previews) com banco D1 só de testes; corrige a falha do build das branches |
 | 14/12/2026 | Agenda: horários avulsos, compromissos do personal, nomes de duplas e turmas no mapa, cartão de ocupação com períodos do dia e "Baixar minha semana" (RF-44–RF-47, RN-51–RN-53; RN-29 e RN-31 ajustadas) |

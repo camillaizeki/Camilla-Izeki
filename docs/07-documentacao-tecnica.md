@@ -88,7 +88,8 @@ RN-29, RN-31 a RN-33, RN-51 a RN-53; RF-32 a RF-34, RF-44 a RF-47. `public/js/ag
 
 | Função | Comportamento |
 |---|---|
-| `validarAgenda(d)` | lança `Error` com mensagem amigável; devolve `{ duracao, vagas, dias, avulsos? }`; recusa aula avulsa que começa antes de a anterior terminar |
+| `validarAgenda(d)` | lança `Error` com a primeira mensagem de `problemasDaAgenda()` (em `public/js/agenda.js`, usada também no celular para mostrar cada erro no seu dia); devolve `{ duracao, vagas, dias, avulsos? }` |
+| `periodosDosHorarios(horas, duracao)` (`public/js/agenda.js`) | horários quebrados → períodos em sequência (trechos de aulas emendadas); `null` se passar de 4 ou chegar à meia-noite |
 | `validarCompromissos(config, lista)` | nome 1–20 caracteres, só horários da grade, sem repetidos, até 120 |
 | `validarFaixas(lista)` | 2 a 6 períodos em ordem; o último vai até `24:00` |
 | `compromissosFora(config, compromissos)` | compromissos que ficam fora de uma grade nova |
@@ -170,11 +171,11 @@ Entrada do Worker. `fetch`: `/api/*` → `atenderApi()`; `POST /comprovante` sem
 
 ## 7.15 `public/js/comum.js`
 
-Base das telas: `api()` (fetch JSON com erro tipado), `el()` (cria elementos com segurança contra injeção de HTML), `icone()`, `reais()`, `paraCentavos()` ("1.250,00" → 125000), `campo()`, `copiar()`, `montar()`, `formatarWhats()`/`mascararWhats()` (formato "(DD) 9XXXXXXXX").
+Base das telas: `api()` (fetch JSON com erro tipado; nas gravações liga o sinal de processando: classe `processando` no `body` e `carregando` no botão tocado, desligada 250 ms depois da última chamada, para cobrir a recarga), `avisoFlutuante()` (aviso no pé da tela), `el()` (cria elementos com segurança contra injeção de HTML), `icone()`, `reais()`, `paraCentavos()` ("1.250,00" → 125000), `campo()`, `copiar()`, `montar()`, `formatarWhats()`/`mascararWhats()` (formato "(DD) 9XXXXXXXX").
 
 ## 7.16 `public/js/painel.js` — painel do personal
 
-**Responsabilidade:** toda a interface do personal (abas Início, Alunos, Agenda, Novos, Conquista, Conta e as janelas por cima). Estado em variáveis do módulo (`dados`, `aba`, `folha`, `filtro`…). `desenhar()` monta a tela inteira; `agir()`/`agirNaFolha()` executam uma ação, recarregam (`GET /api/painel`) e redesenham, levando a tela até o erro (`mostrarErro()`). As janelas (`folha`) entram no histórico do navegador para o "voltar" fechá-las e fecham com gesto de arrastar (`janelaDeslizante()`).
+**Responsabilidade:** toda a interface do personal (abas Início, Alunos, Agenda, Novos, Conquista, Conta e as janelas por cima). Estado em variáveis do módulo (`dados`, `aba`, `folha`, `filtro`…). `desenhar()` monta a tela inteira; `agir()`/`agirNaFolha()` executam uma ação, recarregam (`GET /api/painel`) e redesenham, levando a tela até o erro (`mostrarErro()`); ao fim de cada desenho, `avisarErroNovo()` rola até um erro novo ou, se ele não estiver na tela, mostra `avisoFlutuante()`. As janelas (`folha`) entram no histórico do navegador para o "voltar" fechá-las e fecham com gesto de arrastar (`janelaDeslizante()`).
 
 Funções por área: conta (`telaConta`, `telaCodigo`, `telaTermos`, `telaTravada`); aniversário (`cartaoAniversario`, `faixaAniversario`, `cartaoAvisos`); Início (`abaInicio`); alunos (`abaAlunos`, `cartaoAluno`, `chipDoAluno`, `noFiltro`, `folhaAluno`, `folhaPagar`, `folhaPacote`, `folhaAula`, `folhaFormulario`, `camposCobranca`); lembretes (`abrirFila`, `folhaFila`, `textoLembrete`); comprovantes (`opcoesDoLeitor`, `abrirLeitor`); propostas (`folhaModeloProposta`, `folhaNovaProposta`, `folhaProposta`, `cartaoPropostas`); agenda (`abaAgenda`, `mapaDaSemana`, `detalheDoHorario`, `blocoReservar`, `detalheDoCompromisso`, `cartaoOcupacao`, `folhaFaixas`, `imagemDaSemana`, `compartilharImagemDaSemana`, `imprimirSemana`, `baixarPlanilhaDaSemana`, `folhaHorarios`, `folhaConfigAgenda`, `salvarAgenda`); Novos (`abaNovos`); Conquista (`abaArte`); Conta (`abaConta`, `cartaoExportar`, `cartaoApagarConta`).
 
