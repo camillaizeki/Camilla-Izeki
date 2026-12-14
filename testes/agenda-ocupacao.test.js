@@ -198,3 +198,26 @@ test('fluxo: avulsos, compromissos e faixas pela API, sem perder nada ao mudar a
   assert.equal(r.corpo.agenda.compromissos, undefined);
   esquecerBanco();
 });
+
+test('grade no celular: todos os problemas, cada um no seu dia', async () => {
+  const { problemasDaAgenda, periodosDosHorarios } = await import('../public/js/agenda.js');
+  const r = problemasDaAgenda({
+    duracao: 60, vagas: 1,
+    dias: { 1: [['06:00', '09:00']], 3: [['09:00', '08:00']] },
+    avulsos: { 2: ['06:30', '07:00'], 4: ['07:30'] },
+  });
+  assert.deepEqual(r.problemas.map((p) => p.dia), [2, 3], 'segunda e quinta estão certas');
+  assert.match(r.problemas[0].msg, /^Terça: a aula das 7h começa antes de terminar a das 6h30/);
+  assert.match(r.problemas[1].msg, /^Quarta: o fim precisa ser depois do início/);
+  assert.deepEqual(Object.keys(r.agenda.dias), ['1'], 'dia com problema fica fora da grade normalizada');
+  assert.deepEqual(problemasDaAgenda({ duracao: 55, vagas: 1, dias: {} }).problemas, [{ dia: null, msg: 'Escolha a duração da aula.' }]);
+  assert.deepEqual(problemasDaAgenda({ duracao: 60, vagas: 1, dias: {} }).problemas, [{ dia: null, msg: 'Ligue pelo menos um dia de atendimento.' }]);
+  // O servidor usa a primeira mensagem
+  assert.throws(() => validarAgenda({ duracao: 60, vagas: 1, dias: { 3: [['09:00', '08:00']] }, avulsos: { 2: ['06:30', '07:00'] } }), /^Error: Terça:/);
+
+  // Horários quebrados que viram períodos em sequência
+  assert.deepEqual(periodosDosHorarios(['08:30', '06:30', '07:30', '17:00', '18:00'], 60), [['06:30', '09:30'], ['17:00', '19:00']]);
+  assert.deepEqual(periodosDosHorarios(['06:00', '07:10', '08:20', '09:30', '10:40'], 60), null, 'mais de 4 trechos não cabe');
+  assert.equal(periodosDosHorarios(['23:00'], 60), null, 'aula até a meia-noite não vira período');
+  assert.equal(periodosDosHorarios([], 60), null);
+});

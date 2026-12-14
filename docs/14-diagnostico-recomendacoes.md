@@ -6,7 +6,7 @@ Avaliação crítica do estado em **dezembro de 2026**, depois da revisão geral
 
 ## 14.1 Pontos fortes (manter)
 
-- Regras de negócio isoladas em funções puras e bem testadas (109 testes, sem dependências).
+- Regras de negócio isoladas em funções puras e bem testadas (110 testes, sem dependências).
 - Migrações aditivas e versionadas, com teste de conversão: seguro para clientes em produção.
 - Privacidade por desenho: comprovante no celular, hash no servidor, saúde com consentimento, exportação e exclusão.
 - Idempotência nos pagamentos (liberação única, estorno único, chave de idempotência no Mercado Pago).
