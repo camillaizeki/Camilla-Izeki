@@ -28,5 +28,20 @@
   // Domingo às 6h UTC (3h em Brasília): cópia de segurança do banco.
   "triggers": {
     "crons": ["0 11 * * *", "0 6 * * SUN"]
+  },
+  // Prévias (Worker Previews): cada branch/PR ganha um endereço próprio para testar antes do merge.
+  // Não herdam nada de produção. Usam um banco D1 só de testes (renova-ai-previa), nunca o dos clientes.
+  // Sem KV de cópias (o agendador não roda em prévias) e sem segredos do Mercado Pago (assinatura desligada).
+  "previews": {
+    "ai": {
+      "binding": "AI"
+    },
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "renova-ai-previa",
+        "database_id": "e31a5f44-3d15-4170-af30-c5991bb655cc"
+      }
+    ]
   }
 }

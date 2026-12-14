@@ -71,4 +71,5 @@ Documentação integrada de negócio, requisitos, arquitetura e operação do **
 | Data | Mudança |
 |---|---|
 | 06/12/2026 | Criação da documentação completa (estado após os PRs #28 e #29) |
+| 14/12/2026 | Prévias por branch (Worker Previews) com banco D1 só de testes; corrige a falha do build das branches |
 | 14/12/2026 | Agenda: horários avulsos, compromissos do personal, nomes de duplas e turmas no mapa, cartão de ocupação com períodos do dia e "Baixar minha semana" (RF-44–RF-47, RN-51–RN-53; RN-29 e RN-31 ajustadas) |

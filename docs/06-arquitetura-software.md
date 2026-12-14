@@ -285,6 +285,8 @@ flowchart LR
   dev["Desenvolvedor"] -- git push --> gh["GitHub<br/>camillaizeki/Camilla-Izeki"]
   gh -- PR merge na main --> build["Cloudflare Workers Builds"]
   build -- deploy --> edge["Worker renova-ai<br/>rede da Cloudflare"]
+  gh -- push em outra branch --> previa["Prévia da branch<br/>wrangler preview"]
+  previa --- d1p[("D1 renova-ai-previa<br/>dados de teste")]
   edge --- d1[("D1")]
   edge --- kv[("KV BACKUPS")]
   edge --- ai[("Workers AI")]
