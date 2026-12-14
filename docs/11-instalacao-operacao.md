@@ -46,6 +46,7 @@ MP_SIMULADO=1 node testes/servidor-local.js
 | `kv_namespaces` | binding `BACKUPS` | criado na publicação |
 | `ai` | binding `AI` | Workers AI |
 | `triggers.crons` | `0 11 * * *`, `0 6 * * SUN` | 8h e domingo 3h em Brasília |
+| `previews` | `ai` (binding `AI`) e `d1_databases` (binding `DB` → banco `renova-ai-previa`) | configuração das **prévias** de branch; não herda nada de produção. Sem KV de cópias e sem segredos do Mercado Pago |
 
 ## 11.4 Variáveis de ambiente e segredos
 
@@ -77,8 +78,9 @@ Configure em **Cloudflare → Workers → renova-ai → Settings → Variables a
 ## 11.6 Build e deploy (CI/CD)
 
 - Não há etapa de build: o código é publicado como está.
-- O Worker está ligado ao repositório GitHub pelo **Workers Builds** da Cloudflare: **cada merge na branch `main` publica automaticamente**. O status aparece como verificação "Workers Builds: renova-ai" no commit.
-- Fluxo recomendado: branch → pull request → `npm test` → merge (squash) → acompanhar o build → conferir o app no ar.
+- O Worker está ligado ao repositório GitHub pelo **Workers Builds** da Cloudflare: **cada merge na branch `main` publica automaticamente** (`wrangler deploy`). O status aparece como verificação "Workers Builds: renova-ai" no commit.
+- **Prévias:** nas outras branches, o Workers Builds roda `npx wrangler preview` (Worker Previews, em beta na Cloudflare). Cada branch ganha um endereço próprio, sob o mesmo Worker, com a configuração do bloco `previews` do `wrangler.jsonc`. O comando exige esse bloco; sem ele, o build da branch falha (aconteceu nos PRs #28 a #31). [C]
+- Fluxo recomendado: branch → pull request → `npm test` → testar no endereço da prévia → merge (squash) → acompanhar o build → conferir o app no ar.
 - As tabelas e conversões de banco rodam sozinhas no primeiro acesso depois da publicação (`prepararBanco()`).
 - Não há pipeline de testes automática no GitHub (Actions) [ver [14](14-diagnostico-recomendacoes.md)].
 
@@ -88,7 +90,8 @@ Configure em **Cloudflare → Workers → renova-ai → Settings → Variables a
 |---|---|
 | Local | `node testes/servidor-local.js` (banco em memória) |
 | Produção | Worker `renova-ai` (`https://renova-ai.apprenova.workers.dev`) |
-| Homologação | **não existe** [V]; usar o local com `MP_SIMULADO=1` ou token `TEST-` |
+| Prévia (por branch) | `npx wrangler preview` no Workers Builds; endereço próprio por branch; banco D1 `renova-ai-previa`, **só com dados de teste**, compartilhado entre as prévias; agendador (aniversário, cópias), assinatura e `/admin` desligados (crons não rodam em prévias; sem segredos do Mercado Pago e sem `ADMIN_KEY`) |
+| Homologação | **não existe** [V]; usar a prévia do PR, ou o local com `MP_SIMULADO=1` ou token `TEST-` |
 
 ## 11.8 Monitoramento
 
@@ -110,6 +113,7 @@ Configure em **Cloudflare → Workers → renova-ai → Settings → Variables a
 | Notificações não chegam | permissão negada, iPhone fora da tela de início, inscrição expirada | desativar e ativar de novo; "Enviar um teste" |
 | Cópia de segurança falhou | KV ausente ou cópia > 24 MB | ver aviso no Resumo; considerar R2 |
 | Convite "terminando de configurar" | personal presencial não decidiu a agenda | personal conclui o primeiro acesso |
+| Build da branch falha com "missing a `previews` block" | bloco `previews` ausente no `wrangler.jsonc` | manter o bloco; um binding novo de produção também precisa entrar nele, apontando para um recurso de teste |
 
 ## 11.10 Procedimentos de recuperação
 
