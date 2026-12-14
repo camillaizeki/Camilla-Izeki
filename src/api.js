@@ -20,8 +20,8 @@ const mascararEmail = (email) => {
   const [usuario, dominio] = String(email || '').split('@');
   return dominio ? `${usuario.slice(0, 1)}***@${dominio}` : null;
 };
-import { validarAgenda, lerAgenda, validarHorarios, montarAgenda, livresDaAgenda, conferirVagas, foraDaGrade } from '../lib/agenda.js';
-import { horariosDaGrade } from '../public/js/agenda.js';
+import { validarAgenda, lerAgenda, validarHorarios, montarAgenda, livresDaAgenda, conferirVagas, foraDaGrade, validarCompromissos, validarFaixas, compromissosFora } from '../lib/agenda.js';
+import { horariosDaGrade, DIAS as DIAS_AGENDA, rotuloHora as rotuloHoraAgenda } from '../public/js/agenda.js';
 import { normalizarNome } from '../public/comprovante/extracao.js'; // a mesma regra de nomes do celular
 import { validarModelo, lerModelo, faltaNoModelo, montarProposta, planoDestacado, cpfValido, cpfMascarado } from '../public/js/proposta-modelo.js';
 import { validarNascimento } from '../public/js/aniversario.js';
@@ -811,6 +811,52 @@ async function rotear(request, env, partes) {
     return json({ usaAgenda: d.usa });
   }
 
+  // Compromissos do personal na grade (treino, outro local, indisponível): a lista inteira é trocada.
+  // Um compromisso novo só entra em horário sem aluno; os que já existiam continuam, mesmo com conflito.
+  if (a === 'conta' && b === 'agenda' && partes[2] === 'compromissos' && metodo === 'PUT') {
+    const p = await personalLogado(request, db);
+    const d = await corpo(request);
+    const config = lerAgenda(p.agenda);
+    if (!config) throw new Falha('Monte seus horários de atendimento antes.');
+    let lista;
+    try {
+      lista = validarCompromissos(config, d.compromissos);
+    } catch (e) {
+      throw new Falha(e.message);
+    }
+    const antes = new Set((config.compromissos || []).map((c) => `${c.dia}-${c.hora}`));
+    const mapa = new Map(montarAgenda({ ...config, compromissos: [] }, await ocupantes(db, p.id)).horarios.map((h) => [`${h.dia}-${h.hora}`, h]));
+    for (const c of lista) {
+      const h = mapa.get(`${c.dia}-${c.hora}`);
+      if (!antes.has(`${c.dia}-${c.hora}`) && h?.ocupantes.length) {
+        const quem = h.ocupantes.map((o) => o.nome.trim().split(/\s+/)[0]).join(', ');
+        throw new Falha(`${DIAS_AGENDA[c.dia]} ${rotuloHoraAgenda(c.hora)} tem aluno (${quem}). Troque o horário do aluno antes de reservar.`, 409, { codigo: 'ocupado' });
+      }
+    }
+    const agenda = { ...config };
+    if (lista.length) agenda.compromissos = lista;
+    else delete agenda.compromissos;
+    await db.prepare('UPDATE personais SET agenda = ? WHERE id = ?').bind(JSON.stringify(agenda), p.id).run();
+    return json({ agenda });
+  }
+
+  // Períodos do dia usados no cartão de ocupação (ex.: Manhã até 12h, Almoço até 14h...).
+  if (a === 'conta' && b === 'agenda' && partes[2] === 'faixas' && metodo === 'PUT') {
+    const p = await personalLogado(request, db);
+    const d = await corpo(request);
+    const config = lerAgenda(p.agenda);
+    if (!config) throw new Falha('Monte seus horários de atendimento antes.');
+    let faixas;
+    try {
+      faixas = validarFaixas(d.faixas);
+    } catch (e) {
+      throw new Falha(e.message);
+    }
+    const agenda = { ...config, faixas };
+    await db.prepare('UPDATE personais SET agenda = ? WHERE id = ?').bind(JSON.stringify(agenda), p.id).run();
+    return json({ agenda });
+  }
+
   // Horários de atendimento: dias, períodos, duração da aula e alunos por horário.
   if (a === 'conta' && b === 'agenda' && !partes[2] && metodo === 'PUT') {
     const p = await personalLogado(request, db);
@@ -821,13 +867,21 @@ async function rotear(request, env, partes) {
     } catch (e) {
       throw new Falha(e.message);
     }
-    // Nenhum horário pode ficar antes ou depois do atendimento. Se a nova grade deixa alunos de fora,
+    // Compromissos e períodos do dia ficam guardados junto da grade; esta rota só muda a grade.
+    const anterior = lerAgenda(p.agenda) || {};
+    const forasCompromisso = compromissosFora(agenda, anterior.compromissos);
+    const foraSet = new Set(forasCompromisso.map((c) => `${c.dia}-${c.hora}`));
+    const compromissos = (anterior.compromissos || []).filter((c) => !foraSet.has(`${c.dia}-${c.hora}`));
+    if (compromissos.length) agenda.compromissos = compromissos;
+    if (anterior.faixas) agenda.faixas = anterior.faixas;
+    // Nenhum horário pode ficar antes ou depois do atendimento. Se a nova grade deixa alunos (ou compromissos) de fora,
     // o personal vê quem e confirma; esses horários saem e os alunos voltam para "sem horário".
     const afetados = foraDaGrade(agenda, await ocupantes(db, p.id));
-    if (afetados.length && !d.tirarForaDaGrade) {
-      throw new Falha('Alguns alunos têm horário fora do novo atendimento.', 409, {
+    if ((afetados.length || forasCompromisso.length) && !d.tirarForaDaGrade) {
+      throw new Falha(afetados.length ? 'Alguns alunos têm horário fora do novo atendimento.' : 'Alguns compromissos ficam fora do novo atendimento.', 409, {
         codigo: 'fora_da_grade',
         afetados: afetados.map((a) => ({ nome: a.nome, horarios: a.horarios })),
+        compromissos: forasCompromisso,
       });
     }
     await db.batch([

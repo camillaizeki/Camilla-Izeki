@@ -111,12 +111,16 @@ No **Android**, com o app instalado, dá para **compartilhar** o comprovante dir
 **Configurar:** Agenda → **Montar minha agenda** (ou **Ajustar dias e horários de atendimento**):
 - **Duração da aula** (30 a 90 min) e **Alunos por horário** (1 para individual).
 - Para cada dia: **Atende** ou **Folga**; início e fim de cada período (até 4 por dia, ex.: manhã e noite). **"Repetir os horários de segunda de terça a sexta"** agiliza.
-- Se a grade nova deixar alunos de fora, o app mostra quem perde horário; confirme ou volte para ajustar.
+- **Horário avulso**: para aulas que começam fora do passo da grade (ex.: 7h30 num dia de hora em hora, ou em outro local), toque em **+ Horário avulso** no dia e escolha a hora (de 5 em 5 minutos). Um dia pode ter só horários avulsos. O app não deixa uma aula começar antes de a anterior terminar.
+- Se a grade nova deixar alunos ou compromissos de fora, o app mostra quais; confirme ou volte para ajustar.
 
 **Usar:**
 - **Horários vagos**: lista por dia; **Enviar horários vagos no WhatsApp** manda a lista com o link de cadastro.
-- **Sua semana**: toque num horário para ver quem está nele, **Trocar** o horário de um aluno ou **Colocar um aluno neste horário** (só alunos presenciais aparecem).
-- Avisos: **Alunos sem horário**, **Mais alunos que vagas** (alguém que já treinava marcou um horário ocupado), **Fora da sua agenda**.
+- **Sua semana**: cada horário mostra quem treina (dupla "Lia / Darlan", turma "Lia +2"). Toque num horário para ver quem está nele, **Trocar** o horário de um aluno ou **Colocar um aluno neste horário** (só alunos presenciais aparecem).
+- **Seus compromissos**: num horário vazio, toque em **Reservar este horário para mim**, dê um nome (ex.: Meu treino, Flex, Outro local) e, se quiser, marque outros dias na mesma hora. O horário sai dos vagos e do link de cadastro; o aluno não vê o nome. Para desfazer, toque no compromisso → **Liberar este horário**.
+- **Ocupação da semana**: quanto da semana está cheio, por dia e por período do dia, as maiores janelas livres e quantas vagas estão presas por alunos em pausa. **Ajustar períodos** muda os nomes e horários dos períodos (ex.: Academia até 12h, Condomínio até 24h).
+- **Baixar minha semana**: **Imagem** (no celular abre o compartilhar), **Imprimir ou salvar em PDF** (folha deitada) ou **Planilha** (Excel ou Google Planilhas). Os arquivos têm os nomes dos alunos: para mandar vagas a quem quer contratar, use **Enviar horários vagos no WhatsApp**.
+- Avisos: **Alunos sem horário**, **Mais alunos que vagas** (alguém que já treinava marcou um horário ocupado ou reservado para você), **Fora da sua agenda**.
 - **Não usar mais a agenda**: o link de cadastro deixa de pedir horário; seus horários ficam guardados.
 
 ### A11. Lembretes

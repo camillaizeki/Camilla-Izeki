@@ -82,17 +82,23 @@ RN-16, RN-17; RF-18. Funções: `saldoDe`, `precoAula`, `situacaoPacote` (filtro
 
 ## 7.5 `lib/agenda.js` e `public/js/agenda.js` — agenda
 
-RN-29, RN-31 a RN-33; RF-32 a RF-34. `public/js/agenda.js` tem as regras usadas no navegador e no servidor (`DIAS`, `DURACOES`, `horariosDaGrade`, `rotuloHora`, `resumoHorarios`, `textoHorariosLivres`). `lib/agenda.js` valida e calcula:
+RN-29, RN-31 a RN-33, RN-51 a RN-53; RF-32 a RF-34, RF-44 a RF-47. `public/js/agenda.js` tem as regras usadas no navegador e no servidor (`DIAS`, `DURACOES`, `horariosDoDia` (períodos + horários avulsos), `horariosDaGrade`, `rotuloHora`, `resumoHorarios`, `textoHorariosLivres`, `nomesCurtos`, `textoDaCelula`, `resumoOcupacao`, `FAIXAS_PADRAO`, `faixasDa`). [C]
+
+**JSON da grade** (`personais.agenda`): `{ duracao, vagas, dias: { "1": [["06:00","12:00"]] }, avulsos?: { "2": ["07:30"] }, compromissos?: [{ dia, hora, nome }], faixas?: [{ nome, ate }] }`. `avulsos`, `compromissos` e `faixas` são opcionais e ficam fora do JSON quando vazios; grades antigas continuam válidas, sem conversão de banco. A rota da grade preserva `compromissos` e `faixas` já salvos. [C] `lib/agenda.js` valida e calcula:
 
 | Função | Comportamento |
 |---|---|
-| `validarAgenda(d)` | lança `Error` com mensagem amigável; devolve `{ duracao, vagas, dias }` |
+| `validarAgenda(d)` | lança `Error` com mensagem amigável; devolve `{ duracao, vagas, dias, avulsos? }`; recusa aula avulsa que começa antes de a anterior terminar |
+| `validarCompromissos(config, lista)` | nome 1–20 caracteres, só horários da grade, sem repetidos, até 120 |
+| `validarFaixas(lista)` | 2 a 6 períodos em ordem; o último vai até `24:00` |
+| `compromissosFora(config, compromissos)` | compromissos que ficam fora de uma grade nova |
 | `lerAgenda(texto)` | JSON → objeto (ou `null`) |
 | `validarHorarios(lista, max)` | sem repetidos, ordenados, no máximo `max` |
-| `montarAgenda(config, alunos)` | horários com ocupantes, livres, excedentes, fora da grade, conflitos, sem horário |
+| `montarAgenda(config, alunos)` | horários com ocupantes, livres, excedentes, fora da grade, conflitos, sem horário; horário com compromisso traz `compromisso` (nome) e `vagas: 0` |
 | `foraDaGrade(config, alunos)` | quem perde horário com a grade nova |
 | `livresDaAgenda` | só horários com vaga, sem nomes (convite) |
-| `conferirVagas(config, outros, atuais, pedidos, opções)` | lança `Error` com `codigo` (`fora`, `ocupado`) |
+| `conferirVagas(config, outros, atuais, pedidos, opções)` | lança `Error` com `codigo` (`fora`, `ocupado`); horário reservado recusa, exceto para quem já treina (`jaTreina`) |
+| `resumoOcupacao(agenda, config)` (`public/js/agenda.js`) | `{ vagas, ocupadas, pct, porDia, porFaixa, janelas, pausa }` a partir do mapa montado |
 
 ## 7.6 `lib/anamnese.js`
 
@@ -170,7 +176,7 @@ Base das telas: `api()` (fetch JSON com erro tipado), `el()` (cria elementos com
 
 **Responsabilidade:** toda a interface do personal (abas Início, Alunos, Agenda, Novos, Conquista, Conta e as janelas por cima). Estado em variáveis do módulo (`dados`, `aba`, `folha`, `filtro`…). `desenhar()` monta a tela inteira; `agir()`/`agirNaFolha()` executam uma ação, recarregam (`GET /api/painel`) e redesenham, levando a tela até o erro (`mostrarErro()`). As janelas (`folha`) entram no histórico do navegador para o "voltar" fechá-las e fecham com gesto de arrastar (`janelaDeslizante()`).
 
-Funções por área: conta (`telaConta`, `telaCodigo`, `telaTermos`, `telaTravada`); aniversário (`cartaoAniversario`, `faixaAniversario`, `cartaoAvisos`); Início (`abaInicio`); alunos (`abaAlunos`, `cartaoAluno`, `chipDoAluno`, `noFiltro`, `folhaAluno`, `folhaPagar`, `folhaPacote`, `folhaAula`, `folhaFormulario`, `camposCobranca`); lembretes (`abrirFila`, `folhaFila`, `textoLembrete`); comprovantes (`opcoesDoLeitor`, `abrirLeitor`); propostas (`folhaModeloProposta`, `folhaNovaProposta`, `folhaProposta`, `cartaoPropostas`); agenda (`abaAgenda`, `mapaDaSemana`, `detalheDoHorario`, `folhaHorarios`, `folhaConfigAgenda`, `salvarAgenda`); Novos (`abaNovos`); Conquista (`abaArte`); Conta (`abaConta`, `cartaoExportar`, `cartaoApagarConta`).
+Funções por área: conta (`telaConta`, `telaCodigo`, `telaTermos`, `telaTravada`); aniversário (`cartaoAniversario`, `faixaAniversario`, `cartaoAvisos`); Início (`abaInicio`); alunos (`abaAlunos`, `cartaoAluno`, `chipDoAluno`, `noFiltro`, `folhaAluno`, `folhaPagar`, `folhaPacote`, `folhaAula`, `folhaFormulario`, `camposCobranca`); lembretes (`abrirFila`, `folhaFila`, `textoLembrete`); comprovantes (`opcoesDoLeitor`, `abrirLeitor`); propostas (`folhaModeloProposta`, `folhaNovaProposta`, `folhaProposta`, `cartaoPropostas`); agenda (`abaAgenda`, `mapaDaSemana`, `detalheDoHorario`, `blocoReservar`, `detalheDoCompromisso`, `cartaoOcupacao`, `folhaFaixas`, `imagemDaSemana`, `compartilharImagemDaSemana`, `imprimirSemana`, `baixarPlanilhaDaSemana`, `folhaHorarios`, `folhaConfigAgenda`, `salvarAgenda`); Novos (`abaNovos`); Conquista (`abaArte`); Conta (`abaConta`, `cartaoExportar`, `cartaoApagarConta`).
 
 **Pontos de atenção:** arquivo com cerca de 3.000 linhas e estado global; redesenhar a tela recria os campos, então formulários usam `avisoNoFormulario()` para mostrar erros sem perder o que foi digitado. Não redesenha enquanto o formulário de cartão do Mercado Pago está aberto (`ocupado()`).
 
