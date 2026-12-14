@@ -1839,7 +1839,7 @@ function folhaModeloProposta() {
     const s = m[mod];
     return el('div', { class: 'cartao' },
       el('h3', {}, mod === 'online' ? 'Consultoria online' : 'Presencial'),
-      mod === 'presencial' && campo('Onde você atende (opcional)', { id: 'mLocais', type: 'text', maxlength: '160', placeholder: 'Ex.: Academia Flex, Clube Alphaville e condomínios', value: s.locais || '', oninput: (e) => { s.locais = e.target.value; } }),
+      mod === 'presencial' && campo('Onde você atende (opcional)', { id: 'mLocais', type: 'text', maxlength: '160', placeholder: 'Ex.: academias, condomínios e atendimento em casa', value: s.locais || '', oninput: (e) => { s.locais = e.target.value; } }),
       GRUPOS_DA_MODALIDADE[mod].map((g) => linhasDePreco(s, g)),
       el('p', { class: 'pequeno suave' }, 'Linhas sem valor não entram na proposta.'),
       campoLinhas('mIncluso' + mod, 'O que está incluso', s.incluso, (v) => { s.incluso = v; }, 'Um item por linha. Aparece com um ✓ na proposta.')
@@ -1947,7 +1947,7 @@ function folhaModeloProposta() {
         campo('WhatsApp para contato', { id: 'mWhats', type: 'tel', required: true, placeholder: '(62) 900000000', value: m.whatsapp, oninput: (e) => { e.target.value = formatarWhats(e.target.value); m.whatsapp = e.target.value; } }),
         campo('E-mail para contato (opcional)', { id: 'mEmail', type: 'email', autocapitalize: 'none', value: m.email || '', oninput: (e) => { m.email = e.target.value; } }),
         campoLinhas('mFormacao', 'Formação e experiência', m.formacao, (v) => { m.formacao = v; }, 'Um item por linha, como no seu currículo.',
-          'Graduação em Educação Física\nPós-graduação em Fisiologia do Exercício\nCrossFit Level 1 Trainer'),
+          'Graduação em Educação Física\nPós-graduação em Fisiologia do Exercício\nCertificação em treinamento funcional'),
         campo('CPF ou CNPJ (opcional)', { id: 'mDoc', type: 'text', inputmode: 'numeric', maxlength: '20', value: m.documento || '', oninput: (e) => { m.documento = e.target.value; } }, 'input', 'Se preencher, aparece na proposta para identificar você.')
       ),
       temPresencial && secaoModalidade('presencial'),

@@ -37,34 +37,34 @@ test('horários avulsos: erros claros', () => {
 test('compromissos: validados contra a grade e fora das vagas', () => {
   const g = validarAgenda({ duracao: 60, vagas: 2, dias: { 1: [['06:00', '09:00']], 3: [['06:00', '08:00']] } });
   assert.deepEqual(
-    validarCompromissos(g, [{ dia: 3, hora: '07:00', nome: '  Meu   treino ' }, { dia: 1, hora: '08:00', nome: 'Flex' }, { dia: 1, hora: '08:00', nome: 'Flex' }]),
-    [{ dia: 1, hora: '08:00', nome: 'Flex' }, { dia: 3, hora: '07:00', nome: 'Meu treino' }]
+    validarCompromissos(g, [{ dia: 3, hora: '07:00', nome: '  Meu   treino ' }, { dia: 1, hora: '08:00', nome: 'Aula em grupo' }, { dia: 1, hora: '08:00', nome: 'Aula em grupo' }]),
+    [{ dia: 1, hora: '08:00', nome: 'Aula em grupo' }, { dia: 3, hora: '07:00', nome: 'Meu treino' }]
   );
   assert.throws(() => validarCompromissos(g, [{ dia: 1, hora: '10:00', nome: 'X' }]), /fora dos seus horários/);
   assert.throws(() => validarCompromissos(g, [{ dia: 1, hora: '06:00', nome: ' ' }]), /Dê um nome/);
   assert.throws(() => validarCompromissos(g, [{ dia: 1, hora: '06:00', nome: 'x'.repeat(21) }]), /até 20 caracteres/);
   assert.throws(() => validarCompromissos(g, 'nada'), /Confira/);
 
-  const comCompromisso = { ...g, compromissos: [{ dia: 1, hora: '08:00', nome: 'Flex' }] };
+  const comCompromisso = { ...g, compromissos: [{ dia: 1, hora: '08:00', nome: 'Aula em grupo' }] };
   const alunos = [
     { id: 1, nome: 'Ana Souza', status: 'ativo', horarios: [{ dia: 1, hora: '06:00' }] },
     { id: 2, nome: 'Caio Reis', status: 'ativo', horarios: [{ dia: 3, hora: '07:00' }] },
   ];
   const m = montarAgenda({ ...comCompromisso, compromissos: [...comCompromisso.compromissos, { dia: 3, hora: '07:00', nome: 'Meu treino' }] }, alunos);
   const flex = m.horarios.find((h) => h.dia === 1 && h.hora === '08:00');
-  assert.equal(flex.compromisso, 'Flex');
+  assert.equal(flex.compromisso, 'Aula em grupo');
   assert.equal(flex.vagas, 0);
   assert.equal(flex.livres, 0);
   assert.equal(m.vagas, 5 * 2 - 2 * 2, 'compromissos não contam como vaga');
   assert.deepEqual(m.conflitos.map((c) => `${c.dia} ${c.hora}`), ['3 07:00'], 'aluno em horário reservado vira conflito');
 
   // O personal não coloca aluno em horário reservado; quem já treina (convite) pode marcar, e vira conflito
-  assert.throws(() => conferirVagas(comCompromisso, [], [], [{ dia: 1, hora: '08:00' }]), /reservado para você \(Flex\)/);
-  assert.throws(() => conferirVagas(comCompromisso, [], [], [{ dia: 1, hora: '08:00' }], { mostrarNomes: false }), (e) => !e.message.includes('Flex'));
+  assert.throws(() => conferirVagas(comCompromisso, [], [], [{ dia: 1, hora: '08:00' }]), /reservado para você \(Aula em grupo\)/);
+  assert.throws(() => conferirVagas(comCompromisso, [], [], [{ dia: 1, hora: '08:00' }], { mostrarNomes: false }), (e) => !e.message.includes('Aula em grupo'));
   assert.doesNotThrow(() => conferirVagas(comCompromisso, [], [], [{ dia: 1, hora: '08:00' }], { mostrarNomes: false, jaTreina: true }));
   // Encurtar a grade: compromisso que fica de fora é listado
   const menor = validarAgenda({ duracao: 60, vagas: 2, dias: { 1: [['06:00', '08:00']] } });
-  assert.deepEqual(compromissosFora(menor, comCompromisso.compromissos), [{ dia: 1, hora: '08:00', nome: 'Flex' }]);
+  assert.deepEqual(compromissosFora(menor, comCompromisso.compromissos), [{ dia: 1, hora: '08:00', nome: 'Aula em grupo' }]);
 });
 
 test('faixas do dia: de 2 a 6, em ordem, a última até o fim do dia', () => {
@@ -89,8 +89,8 @@ test('nomes na célula: dupla, turma, vaga sobrando e primeiro nome repetido', (
   assert.equal(textoDaCelula({ vagas: 2, livres: 1, ocupantes: [o(4, 'Lia Melo')] }, curtos, { vagaSobrando: false }), 'Lia', 'no mapa do celular, só o nome');
   assert.equal(textoDaCelula({ vagas: 4, livres: 1, ocupantes: [o(4, 'Lia Melo'), o(3, 'Darlan'), o(1, 'Ana Costa')] }, curtos), 'Lia +2');
   assert.equal(textoDaCelula({ vagas: 1, livres: 0, excedente: true, ocupantes: [o(1, 'Ana Costa'), o(2, 'Ana Ribeiro Lima')] }, curtos), 'Ana C. / ana L.');
-  assert.equal(textoDaCelula({ compromisso: 'Flex', vagas: 0, livres: 0, ocupantes: [] }, curtos), 'Flex');
-  assert.equal(textoDaCelula({ compromisso: 'Flex', vagas: 0, livres: 0, ocupantes: [o(3, 'Darlan')] }, curtos), 'Flex · Darlan');
+  assert.equal(textoDaCelula({ compromisso: 'Aula em grupo', vagas: 0, livres: 0, ocupantes: [] }, curtos), 'Aula em grupo');
+  assert.equal(textoDaCelula({ compromisso: 'Aula em grupo', vagas: 0, livres: 0, ocupantes: [o(3, 'Darlan')] }, curtos), 'Aula em grupo · Darlan');
 });
 
 test('ocupação: semana, dias, faixas, janelas livres e vagas presas por pausa', () => {
@@ -144,28 +144,28 @@ test('fluxo: avulsos, compromissos e faixas pela API, sem perder nada ao mudar a
   assert.equal((await chamar(`alunos/${ana}/horarios`, 'PUT', { horarios: [{ dia: 2, hora: '07:30' }] })).status, 200, 'aluno no horário avulso');
 
   // Compromisso só em horário sem aluno
-  r = await chamar('conta/agenda/compromissos', 'PUT', { compromissos: [{ dia: 2, hora: '07:30', nome: 'Flex' }] });
+  r = await chamar('conta/agenda/compromissos', 'PUT', { compromissos: [{ dia: 2, hora: '07:30', nome: 'Aula em grupo' }] });
   assert.equal(r.status, 409);
   assert.match(r.corpo.erro, /tem aluno \(Ana\)/);
-  r = await chamar('conta/agenda/compromissos', 'PUT', { compromissos: [{ dia: 1, hora: '08:00', nome: 'Flex' }, { dia: 2, hora: '06:30', nome: 'Flex' }] });
+  r = await chamar('conta/agenda/compromissos', 'PUT', { compromissos: [{ dia: 1, hora: '08:00', nome: 'Aula em grupo' }, { dia: 2, hora: '06:30', nome: 'Aula em grupo' }] });
   assert.equal(r.status, 200);
   r = await chamar('painel');
   assert.equal(r.corpo.agenda.vagas, 3);
   assert.equal(r.corpo.agenda.livres, 2);
-  assert.equal(r.corpo.agenda.horarios.find((h) => h.dia === 1 && h.hora === '08:00').compromisso, 'Flex');
+  assert.equal(r.corpo.agenda.horarios.find((h) => h.dia === 1 && h.hora === '08:00').compromisso, 'Aula em grupo');
   // O personal não coloca aluno no compromisso
   r = await chamar(`alunos/${ana}/horarios`, 'PUT', { horarios: [{ dia: 1, hora: '08:00' }] });
   assert.equal(r.status, 409);
-  assert.match(r.corpo.erro, /reservado para você \(Flex\)/);
+  assert.match(r.corpo.erro, /reservado para você \(Aula em grupo\)/);
 
   // Convite: o compromisso some dos livres e o nome não aparece; aluno novo não consegue marcar
   cookie = '';
   r = await chamar('convite/rafa');
   assert.deepEqual(r.corpo.agenda.livres.map((h) => `${h.dia} ${h.hora}`), ['1 06:00', '1 07:00']);
-  assert.ok(!JSON.stringify(r.corpo).includes('Flex'));
+  assert.ok(!JSON.stringify(r.corpo).includes('Aula em grupo'));
   r = await chamar('convite/rafa', 'POST', { nome: 'Bia Melo', whatsapp: '62933334444', aceite: true, tipo: 'novo', horarios: [{ dia: 1, hora: '08:00' }] });
   assert.equal(r.status, 409);
-  assert.ok(!r.corpo.erro.includes('Flex'));
+  assert.ok(!r.corpo.erro.includes('Aula em grupo'));
   // Quem já treina marca o horário real dele, mesmo reservado: vira conflito para o personal resolver
   r = await chamar('convite/rafa', 'POST', { nome: 'Caio Reis', whatsapp: '62955556666', aceite: true, tipo: 'ja_treina', horarios: [{ dia: 1, hora: '08:00' }] });
   assert.equal(r.status, 200);
@@ -187,11 +187,11 @@ test('fluxo: avulsos, compromissos e faixas pela API, sem perder nada ao mudar a
   const semTerca = { duracao: 60, vagas: 2, dias: { 1: [['06:00', '09:00']] } };
   r = await chamar('conta/agenda', 'PUT', semTerca);
   assert.equal(r.status, 409);
-  assert.deepEqual(r.corpo.compromissos, [{ dia: 2, hora: '06:30', nome: 'Flex' }]);
+  assert.deepEqual(r.corpo.compromissos, [{ dia: 2, hora: '06:30', nome: 'Aula em grupo' }]);
   assert.deepEqual(r.corpo.afetados.map((a) => a.nome), ['Ana Souza']);
   r = await chamar('conta/agenda', 'PUT', { ...semTerca, tirarForaDaGrade: true });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.corpo.agenda.compromissos, [{ dia: 1, hora: '08:00', nome: 'Flex' }]);
+  assert.deepEqual(r.corpo.agenda.compromissos, [{ dia: 1, hora: '08:00', nome: 'Aula em grupo' }]);
   // Liberar tudo
   r = await chamar('conta/agenda/compromissos', 'PUT', { compromissos: [] });
   assert.equal(r.status, 200);
