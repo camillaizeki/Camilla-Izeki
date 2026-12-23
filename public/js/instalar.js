@@ -1,77 +1,83 @@
 // Convite para o personal colocar o painel na tela de início do celular (PWA), sem loja de apps.
-// Android/Chrome: botão que abre o pedido de instalação do próprio navegador.
-// iPhone/iPad: o Safari não tem esse pedido, então mostramos o passo a passo do "Adicionar à Tela de Início".
+// O botão "Instalar o app" aparece sempre que o app não está instalado neste aparelho:
+// - Android e computador (Chrome, Edge): abre o pedido de instalação do próprio navegador;
+// - iPhone/iPad, ou quando o navegador não oferece o pedido: abre o passo a passo;
+// - navegador de rede social: leva para o Chrome (Android) ou explica como abrir no Safari (iPhone).
 import { el, icone } from './comum.js';
 
-const CHAVE_ADIADO = 'renova-instalar-adiado';
-const DIAS_ADIADO = 7;
+const CHAVE_INSTALADO = 'renova-instalado';
 
 let pedido = null; // evento beforeinstallprompt guardado para usar no toque do botão
+let passosAbertos = false;
 let redesenhar = () => {};
 
 const ua = navigator.userAgent;
 export const ehIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const ehAndroid = /Android/i.test(ua);
+export const ehAndroid = /Android/i.test(ua);
 // Navegadores dentro de outros apps (Instagram, Facebook etc.) não deixam instalar.
-const dentroDeApp = /Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(ua);
+export const dentroDeApp = /Instagram|FBAN|FBAV|TikTok|musical_ly|BytedanceWebview|Line\/|; wv\)/i.test(ua);
 
-export const instalado = () =>
-  window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+// No Android, abre a página no Chrome a partir do navegador do Instagram e parecidos.
+export const linkChrome = (caminho) =>
+  `intent://${location.host}${caminho}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(location.origin + caminho)};end`;
 
-const podeInstalar = () => !instalado() && (ehIOS || ehAndroid || !!pedido);
+const abertoComoApp = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
-function adiado() {
+function marcar(valor) {
   try {
-    const quando = Number(localStorage.getItem(CHAVE_ADIADO));
-    return !!quando && Date.now() - quando < DIAS_ADIADO * 864e5;
+    if (valor) localStorage.setItem(CHAVE_INSTALADO, '1');
+    else localStorage.removeItem(CHAVE_INSTALADO);
+  } catch { /* sem armazenamento: o convite continua aparecendo no navegador */ }
+}
+
+// No navegador não há como perguntar se o ícone existe. No Android e no computador, o app aberto pelo ícone deixa a
+// marca, que o navegador enxerga. No iPhone o armazenamento é separado, então o convite segue aparecendo no Safari.
+export function instalado() {
+  if (abertoComoApp()) return true;
+  try {
+    return localStorage.getItem(CHAVE_INSTALADO) === '1';
   } catch {
     return false;
   }
 }
 
-function adiar(valor) {
-  try {
-    if (valor) localStorage.setItem(CHAVE_ADIADO, String(Date.now()));
-    else localStorage.removeItem(CHAVE_ADIADO);
-  } catch { /* sem armazenamento: o aviso volta na próxima visita */ }
-  redesenhar();
-}
+const podeInstalar = () => !instalado() && (ehIOS || ehAndroid || !!pedido);
 
 export function iniciarInstalacao(aoMudar) {
   redesenhar = aoMudar;
+  if (abertoComoApp()) marcar(true);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   window.addEventListener('beforeinstallprompt', (evento) => {
     evento.preventDefault();
     pedido = evento;
+    marcar(false); // o navegador só oferece quando não está instalado (ou foi removido)
     redesenhar();
   });
   window.addEventListener('appinstalled', () => {
     pedido = null;
+    marcar(true);
     redesenhar();
   });
 }
 
-async function instalarAgora() {
-  if (!pedido) return;
+// Abre o pedido do navegador. Devolve false quando não há pedido, para quem chamou mostrar o passo a passo.
+export async function instalarAgora() {
+  if (!pedido) return false;
   const atual = pedido;
-  pedido = null;
+  pedido = null; // cada pedido só pode ser usado uma vez
   await atual.prompt();
   await atual.userChoice.catch(() => null);
   redesenhar();
+  return true;
 }
 
 function passos() {
-  if (pedido) {
-    return el('button', { class: 'botao lima', onclick: instalarAgora }, 'Instalar o app');
-  }
-  if (dentroDeApp) {
-    return el('p', { class: 'pequeno' }, ehIOS
-      ? 'Abra este endereço no Safari para conseguir adicionar à tela de início.'
-      : 'Abra este endereço no Chrome para conseguir instalar.');
+  if (dentroDeApp && ehIOS) {
+    return el('p', { class: 'pequeno' }, 'Toque no menu ', el('span', { class: 'tecla' }, '⋯'), ' desta tela e escolha abrir no navegador. No Safari, toque de novo em Instalar o app.');
   }
   if (ehIOS) {
     return el('ol', { class: 'passos' },
-      el('li', {}, 'Toque em ', el('span', { class: 'tecla' }, icone('compartilhar', { tamanho: 16 }), 'Compartilhar'), ' na barra do Safari.'),
+      el('li', {}, 'Toque em ', el('span', { class: 'tecla' }, icone('compartilhar', { tamanho: 16 }), 'Compartilhar'), '. Se não aparecer, toque antes em ', el('span', { class: 'tecla' }, '⋯'), '.'),
       el('li', {}, 'Role e escolha ', el('strong', {}, 'Adicionar à Tela de Início'), '.'),
       el('li', {}, 'Toque em ', el('strong', {}, 'Adicionar'), '.')
     );
@@ -82,29 +88,40 @@ function passos() {
   );
 }
 
-function cartao(comAdiar) {
+function botao() {
+  if (dentroDeApp && ehAndroid) return el('a', { class: 'botao lima', href: linkChrome('/painel') }, 'Abrir no Chrome para instalar');
+  return el('button', {
+    class: 'botao lima',
+    'aria-expanded': String(passosAbertos),
+    onclick: async () => {
+      if (await instalarAgora()) return;
+      passosAbertos = !passosAbertos;
+      redesenhar();
+    },
+  }, 'Instalar o app');
+}
+
+function cartao() {
   return el('section', { class: 'cartao instalar', 'aria-label': 'Instalar o Renova.AI' },
     el('div', { class: 'linha topo' },
       el('img', { src: '/icones/icone-192.png', alt: '', width: '48', height: '48', class: 'instalar-icone' }),
       el('div', { class: 'cresce coluna', style: 'gap: 4px' },
-        el('h3', {}, 'Coloque o Renova.AI na tela de início'),
-        el('p', { class: 'pequeno suave' }, 'Abra o painel com um toque, em tela cheia, como um app. Não precisa baixar nada na loja.')
+        el('h3', {}, 'Deixe o Renova.AI na tela inicial'),
+        el('p', { class: 'pequeno suave' }, 'Abre com um toque, quase não ocupa memória e nunca pede atualização.')
       )
     ),
-    passos(),
-    comAdiar && el('button', { class: 'link pequeno', onclick: () => adiar(true) }, 'Agora não')
+    botao(),
+    passosAbertos && passos()
   );
 }
 
-// Aviso no topo do painel. Some quando o app já está instalado ou se o personal tocar em "Agora não" (volta em 7 dias).
+// Aviso no topo do painel: fica até o app estar instalado.
 export function avisoInstalar() {
-  if (!podeInstalar() || adiado()) return null;
-  return cartao(true);
+  return podeInstalar() ? cartao() : null;
 }
 
-// Seção fixa na aba Conta, para quem adiou e quer instalar depois.
+// Seção da aba Conta.
 export function secaoInstalar() {
   if (instalado()) return el('p', { class: 'pequeno suave' }, 'O Renova.AI já está na tela de início deste aparelho.');
-  if (!podeInstalar()) return null;
-  return cartao(false);
+  return avisoInstalar();
 }

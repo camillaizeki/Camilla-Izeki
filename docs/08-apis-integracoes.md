@@ -178,6 +178,7 @@ O `hash` é SHA-256 em hexadecimal (64 caracteres) calculado no celular; o servi
 | `POST /api/assinatura/recorrente/cancelar` | P\* | — | `{ ok, assinatura }` |
 | `POST /api/assinatura/recorrente/verificar` | P\* | — | `{ recorrente, assinatura }` |
 | `POST /api/assinatura/webhook` | MP | `{ type, data: { id } }` ou query `type`/`topic` e `data.id`/`id` | `{ ok }`; 401 assinatura inválida |
+| `GET /api/planos` | Púb | — | `{ diasTeste, planos }` (mesma tabela de `/api/assinatura`; usada pela página de vendas) |
 
 Exemplo de aviso do Mercado Pago tratado:
 
@@ -208,6 +209,9 @@ O app ignora o conteúdo e consulta `GET /v1/payments/1234567890`. Tipos aceitos
 |---|---|
 | `GET /c/:slug`, `/a/:token`, `/p/:token` | entregam `convite.html`, `aluno.html`, `proposta.html` |
 | `POST /comprovante` | alvo do compartilhamento do Android; sem service worker, redireciona (303) para `/painel?comprovante=reenviar` |
+| `/painel?criar=1` | abre o painel no formulário de criar conta |
+| `/painel?plano=<mensal\|trimestral\|semestral\|anual>` | depois de criar a conta ou entrar, mostra os planos com esse já escolhido |
+| `/medicao?evento=<cadastro\|assinatura>` | página vazia que registra a conversão, só com aceite (RN-54) |
 | demais | arquivos de `public/` |
 
 ## 8.3 Integrações externas

@@ -716,6 +716,12 @@ async function rotear(request, env, partes) {
     throw new Falha('Formato de exportação desconhecido.');
   }
 
+  // Preços e dias de teste para a página de vendas. Pública: são os mesmos valores mostrados no app.
+  if (a === 'planos' && !b && metodo === 'GET') {
+    const config = await configDoApp(db);
+    return json({ diasTeste: config.diasTeste, planos: tabelaPlanos(config) });
+  }
+
   if (a === 'admin') return rotasAdmin(request, env, db, partes.slice(1));
   if (a === 'assinatura') return rotasAssinatura(request, env, db, partes.slice(1));
 

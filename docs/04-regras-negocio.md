@@ -112,6 +112,9 @@ Convenções: valores em **centavos** no servidor; datas `AAAA-MM-DD` e meses `A
 | RN-44 | **Registros de acesso** (IP, data, hora, navegador) ao criar conta, entrar, trocar senha, abrir o painel (no máximo 1 por hora por IP) e apagar a conta; guardados 6 meses, mesmo após a exclusão. | `registrarAcesso()`; limpeza em `avisosDoDia()` | `revisao.test.js` |
 | RN-45 | **Cópia de segurança** todo domingo às 3h (Brasília), 8 mais recentes, sem sessões e sem fotos; a restauração mantém as fotos do banco. Exclusão de conta não é revertida por cópia. | `lib/backup.js` | `exclusao-e-backup.test.js`, `revisao.test.js` |
 | RN-46 | **Recuperação de senha** por código de 12 caracteres (formato XXXX-XXXX-XXXX), mostrado uma vez; ao usar, gera outro e encerra as sessões abertas. A administração pode gerar um novo código. | `novoCodigo()`, rotas `conta/redefinir`, `conta/recuperacao`, `admin/codigo` | `api.test.js` |
+| RN-54 | **Medição só com aceite**: Google Analytics e Meta Pixel só carregam depois de a pessoa aceitar, na página de vendas; recusar tem o mesmo destaque e dá para mudar depois. No painel, as conversões (conta criada, assinatura paga) saem por uma página vazia, sem dados de alunos. Só pode ser ligada com a Política de privacidade atualizada. | `iniciarMedicao()`, `carregar()`, `registrarConversao()` em `public/js/medicao.js` | `vendas.test.js` |
+| RN-55 | **Preços da página de vendas** são os da configuração do app: o HTML traz os valores padrão e a página busca os atuais ao abrir. | `GET /api/planos`; `atualizarPrecos()` em `public/js/vendas.js` | `vendas.test.js` |
+| RN-56 | **Convite para instalar** aparece em todas as abas até o app estar instalado no aparelho, sem opção de adiar. No Android e no computador, abrir pelo ícone ou instalar grava uma marca que esconde o convite; se o navegador voltar a oferecer a instalação, a marca sai. No iPhone, o convite some só dentro do app aberto pelo ícone, porque o Safari não informa se o ícone existe. | `instalado()`, `avisoInstalar()` em `public/js/instalar.js` | roteiro manual |
 
 ## 4.12 Comprovantes
 
@@ -126,4 +129,3 @@ Convenções: valores em **centavos** no servidor; datas `AAAA-MM-DD` e meses `A
 | Retenção de dados após o fim do acesso | Termos falam em "pelo menos 90 dias"; não há exclusão automática (decisão registrada de não implementar) | Manter só como texto? |
 | Limites (500 alunos, 60 frases, 2.000 propostas) | Fixos no código | São limites comerciais ou só de proteção? |
 | Reembolso parcial | Não altera o acesso | Deveria reduzir proporcionalmente? |
-| Página inicial voltada ao aluno | `public/index.html` | Quando entra a landing do personal? |

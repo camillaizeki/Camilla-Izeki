@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Medição | Renova.AI</title></head>
+<body>
+<script type="module">
+// Página vazia usada pelo painel para registrar uma conversão sem levar dados de alunos (js/medicao.js).
+import { carregar, medir } from '/js/medicao.js';
+if (carregar()) medir(new URLSearchParams(location.search).get('evento'));
+</script>
+</body>
+</html>

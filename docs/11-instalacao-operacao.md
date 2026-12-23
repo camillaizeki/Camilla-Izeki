@@ -145,3 +145,28 @@ A restauração **substitui os dados atuais** de cada tabela pelos da cópia; se
 5. Bibliotecas de OCR/PDF: versões fixas em `public/comprovante/leitura.js`.
 6. Antes de publicar: `npm test` e conferência manual no servidor local; depois do merge, acompanhar o build e abrir o app.
 7. Atualizar esta documentação no mesmo pull request.
+
+## 11.12 Ligar o Google Analytics e o Meta Pixel
+
+A medição vem pronta e **desligada**. Para ligar, no mesmo pull request:
+
+1. Preencha `GA4_ID` e/ou `META_PIXEL_ID` em `public/js/medicao.js`. São códigos públicos, não segredos.
+2. Atualize `public/privacidade.html`. O teste `vendas.test.js` falha enquanto isso não for feito.
+   - **Seção 7**, linha nova na tabela: *Google Analytics e Meta Pixel | Medir visitas e cadastros vindos da página de apresentação, só se a pessoa aceitar; recebem dados técnicos (IP, navegador, página) e a ação feita, nunca dados de alunos.*
+   - **Seção 12**, no lugar da última frase: *Na página de apresentação, usamos Google Analytics e Meta Pixel, que gravam cookies, somente se você aceitar. Você pode mudar de ideia em "Preferências de medição", no pé da página. Essas ferramentas não são carregadas no painel nem nas páginas dos alunos; se você aceitou, só registramos que a conta foi criada ou a assinatura paga.*
+   - Troque a data da versão no topo. Decida se muda também `VERSAO_TERMOS` em `src/api.js` (todos os personais aceitam de novo) [V].
+3. Depois de publicar, aceite o aviso na página e confira os eventos no DebugView do Google e na ferramenta de teste de eventos da Meta.
+
+| Ação | Google Analytics | Meta Pixel |
+|---|---|---|
+| Toque em "Testar grátis" | `clique_testar` | `Lead` |
+| Toque em "Ver planos" | `clique_ver_planos` | `ViewContent` |
+| Toque em "Assinar" | `clique_assinar` | `AddToCart` |
+| Toque em "Instalar o app" | `clique_instalar` | `CustomizeProduct` |
+| Contato por WhatsApp ou e-mail | `clique_contato` | `Contact` |
+| Conta criada | `sign_up` | `CompleteRegistration` |
+| Assinatura confirmada com a tela aberta | `assinatura_paga` | `Subscribe` |
+
+Limite: o Pix confirmado com o app fechado e as renovações não geram evento; a receita correta está em Admin › Resumo.
+
+Para mudar o endereço do site, troque `renova-ai.apprenova.workers.dev` em `public/index.html`, `public/robots.txt` e `public/sitemap.xml`.

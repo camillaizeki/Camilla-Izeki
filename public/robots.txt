@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /api/
+Disallow: /a/
+Disallow: /c/
+Disallow: /p/
+
+Sitemap: https://renova-ai.apprenova.workers.dev/sitemap.xml
