@@ -148,7 +148,7 @@ A restauração **substitui os dados atuais** de cada tabela pelos da cópia; se
 
 ## 11.12 Ligar o Google Analytics e o Meta Pixel
 
-**Google Analytics: ligado** (24/12/2026), propriedade "Renova.AI" na conta Google do Renova.AI, fluxo "Página de vendas", `GA4_ID` em `public/js/medicao.js`. A métrica otimizada (coleta automática de rolagens, cliques e formulários) fica desligada no Google: só entram a visita e as ações da tabela abaixo.
+**Google Analytics: ligado** (24/12/2026), propriedade "Renova.AI" na conta Google do Renova.AI, fluxo "Página de vendas", `GA4_ID` em `public/js/medicao.js`. Na métrica otimizada do Google ficam ligadas só **rolagens** (chegou ao fim da página) e **cliques de saída** (links para outros sites); busca no site, formulários, vídeos e downloads ficam desligados. Além delas, entram a visita e as ações da tabela abaixo. Ligar outra coleta exige rever a Política de privacidade (seção 7).
 
 **Meta Pixel: desligado.** Para ligar, no mesmo pull request:
 
