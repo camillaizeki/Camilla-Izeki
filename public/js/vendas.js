@@ -1,6 +1,6 @@
 // Página de vendas (/): preços em dia, instruções para o aparelho da pessoa, barra fixa e medição.
 import { dentroDeApp, ehAndroid, ehIOS, iniciarInstalacao, instalado, instalarAgora, linkChrome } from './instalar.js';
-import { iniciarMedicao, medir } from './medicao.js';
+import { carregar, medir } from './medicao.js';
 
 // Os valores do HTML são os do lançamento. Se a administração mudar os preços ou os dias de teste, a página acompanha.
 async function atualizarPrecos() {
@@ -65,4 +65,4 @@ document.addEventListener('click', (e) => {
   const alvo = e.target.closest('[data-evento]');
   if (alvo) medir(alvo.dataset.evento, { local: alvo.dataset.local });
 });
-iniciarMedicao();
+carregar();

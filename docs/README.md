@@ -1,6 +1,6 @@
 # Documentação do Renova.AI
 
-Documentação integrada de negócio, requisitos, arquitetura e operação do **Renova.AI**, app para personal trainers controlarem alunos e mensalidades sem "cara de cobrança". Produzida a partir da análise integral do código (dezembro de 2026, banco na versão 15) e mantida a cada mudança — veja [Manutenção desta documentação](#manutenção-desta-documentação).
+Documentação integrada de negócio, requisitos, arquitetura e operação do **Renova.AI**, app para personal trainers controlarem alunos e mensalidades sem "cara de cobrança". Produzida a partir da análise integral do código (dezembro de 2026, banco na versão 16) e mantida a cada mudança — veja [Manutenção desta documentação](#manutenção-desta-documentação).
 
 > **Legenda usada em todos os documentos:** **[C]** comprovado no código · **[I]** inferido · **[V]** precisa de validação com o negócio.
 
@@ -78,3 +78,4 @@ Documentação integrada de negócio, requisitos, arquitetura e operação do **
 | 23/12/2026 | Página de vendas para o personal em `/`, com cadastro e plano em um toque, preços do app e medição com aceite, desligada; botão "Instalar o app" sempre visível até instalar (F25, F27, RF-43, RF-48, RF-49, RN-54–RN-56; D-17 resolvido) |
 | 24/12/2026 | Google Analytics ligado na página de vendas, só com aceite, com rolagem e cliques de saída e sem sinais de anúncios; aviso e Política de privacidade atualizados; Meta Pixel segue desligado (RF-49, RN-54) |
 | 24/12/2026 | Medição sem aviso na página de vendas: Google Analytics por legítimo interesse, com botão para desligar no rodapé; conversão do painel só de quem foi medido; Meta Pixel segue desligado e exigirá aceite (RF-49, RN-54, 13 §13.2) |
+| 24/12/2026 | Aba Visitas na administração, com o Google Analytics e o contador de uso do painel e das páginas do aluno; banco na versão 16 (tabela `uso`); botão de desligar a medição sai do rodapé e fica só na Política de privacidade (F21, RF-50, RN-54, RN-57, RI-09, DA-14, S-10) |

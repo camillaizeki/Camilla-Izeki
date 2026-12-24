@@ -1,5 +1,6 @@
 // Página do aluno (/a/<código>): trilha, renovação por Pix e arte para compartilhar.
 import { api, el, icone, meses, reais, copiar, montar } from './comum.js';
+import { contarTela } from './uso.js';
 
 const token = location.pathname.split('/').filter(Boolean)[1] || '';
 let d = null; // dados vindos do servidor
@@ -319,6 +320,7 @@ function telaArte() {
 function ir(nova) {
   if (nova !== 'pix') aviso = '';
   tela = nova;
+  if (tela !== 'desbloqueio') contarTela('aluno:' + tela);
   const telas = { desbloqueio: telaDesbloqueio, trilha: telaTrilha, pix: telaPix, arte: telaArte };
   montar(telas[tela]());
   window.scrollTo(0, 0);

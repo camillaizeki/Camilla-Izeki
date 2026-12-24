@@ -231,9 +231,9 @@ Todas as funcionalidades abaixo estão **implementadas e em produção [C]**. Ca
 ## F21 · Administração
 
 - **Objetivo:** operar o negócio Renova.AI.
-- **Abas:** **Resumo** (usuários por situação, receita, MRR, conversão, gráfico de 12 meses, pagamentos para olhar, estornos, vencendo em 7 dias, exclusões, aviso de cópia de segurança); **Usuários** (lista com filtro; ficha com somar dias, data final, cortesia, suspender, pagamento recebido por fora, código de recuperação, conferir/cancelar renovação); **Pagamentos** (filtro por situação, conferir no Mercado Pago); **Configuração** (preços, dias de teste, desconto no Pix, parcelas; cópias de segurança: lista, baixar, "Fazer uma cópia agora").
-- **Pré-condições:** segredo `ADMIN_KEY` com 20+ caracteres; sessão de 12 h.
-- **Componentes:** `public/js/admin.js`; `rotasAdmin()`, `resumoAdmin()`, `listarUsuarios()` em `src/api.js`.
+- **Abas:** **Resumo** (usuários por situação, receita, MRR, conversão, gráfico de 12 meses, pagamentos para olhar, estornos, vencendo em 7 dias, exclusões, aviso de cópia de segurança); **Usuários** (lista com filtro; ficha com somar dias, data final, cortesia, suspender, pagamento recebido por fora, código de recuperação, conferir/cancelar renovação); **Pagamentos** (filtro por situação, conferir no Mercado Pago); **Visitas** (Google Analytics da página de vendas por período de 1, 7, 28 ou 90 dias: visitantes, visitas, pessoas agora, origem, vídeo, ações, contas, assinaturas, cidade, aparelho e horário; e contador de uso das telas do painel e do aluno, RN-57); **Configuração** (preços, dias de teste, desconto no Pix, parcelas; cópias de segurança: lista, baixar, "Fazer uma cópia agora").
+- **Pré-condições:** segredo `ADMIN_KEY` com 20+ caracteres; sessão de 12 h. Os números do Google exigem o segredo `GA_CREDENCIAL`; sem ele, a aba Visitas avisa e mostra só o contador.
+- **Componentes:** `public/js/admin.js`; `lib/analytics.js`, `lib/uso.js`; `rotasAdmin()`, `resumoAdmin()`, `listarUsuarios()` em `src/api.js`.
 
 <a id="f22"></a>
 ## F22 · Exportação de dados e exclusão de conta

@@ -1,5 +1,5 @@
 // Medição de visitas e conversões.
-// Google Analytics: só audiência, por legítimo interesse (LGPD); a pessoa desliga em "Preferências de medição", no pé da página.
+// Google Analytics: só audiência, por legítimo interesse (LGPD); a pessoa desliga na Política de privacidade.
 // Meta Pixel: serve a publicidade, então só carrega com aceite. Está desligado; para ligar, siga docs/11, seção 11.12.
 export const GA4_ID = 'G-VMB884YPQW';
 export const META_PIXEL_ID = ''; // ex.: 123456789012345
@@ -25,7 +25,8 @@ const script = (src) => {
   document.head.append(s);
 };
 
-export function carregar() {
+// Na página vazia de conversão (medicao.html), a visita não conta de novo: { visita: false }.
+export function carregar({ visita = true } = {}) {
   if (carregada || desligou()) return carregada;
   if (GA4_ID) {
     carregada = true;
@@ -33,7 +34,7 @@ export function carregar() {
     window.gtag = function gtag() { window.dataLayer.push(arguments); };
     window.gtag('js', new Date());
     // Só medição: sem sinais nem personalização de anúncios.
-    window.gtag('config', GA4_ID, { allow_google_signals: false, allow_ad_personalization_signals: false });
+    window.gtag('config', GA4_ID, { send_page_view: visita, allow_google_signals: false, allow_ad_personalization_signals: false });
     script('https://www.googletagmanager.com/gtag/js?id=' + GA4_ID);
   }
   if (META_PIXEL_ID && ler(CHAVE_ANUNCIOS) === 'sim') {
@@ -88,24 +89,24 @@ function apagarCookies() {
   }
 }
 
-export function iniciarMedicao() {
+// Botão da Política de privacidade para desligar (ou religar) o Google Analytics neste navegador.
+export function botaoDeMedicao(botao, situacao) {
   if (!GA4_ID) return;
-  carregar();
-  // Nada aparece sozinho: a caixa abre pelo botão no pé da página.
-  const caixa = document.getElementById('preferencias-medicao');
-  const rever = document.getElementById('rever-medicao');
-  rever.hidden = false;
-  rever.addEventListener('click', () => { caixa.hidden = false; caixa.querySelector('button').focus(); });
-  caixa.addEventListener('click', (e) => {
-    const r = e.target.dataset.resposta;
-    if (!r) return;
+  const mostrar = () => {
+    botao.textContent = desligou() ? 'Ligar a medição' : 'Desligar a medição';
+    situacao.textContent = desligou() ? 'A medição está desligada neste navegador.' : '';
+  };
+  botao.addEventListener('click', () => {
+    const r = desligou() ? 'sim' : 'nao';
     try {
       localStorage.setItem(CHAVE, r);
-    } catch { /* sem armazenamento: vale só para esta visita */ }
-    caixa.hidden = true;
-    rever.focus();
-    window['ga-disable-' + GA4_ID] = r === 'nao'; // o próprio Google Analytics para de enviar
+    } catch {
+      situacao.textContent = 'Este navegador não deixa guardar a sua escolha. Saia da navegação anônima e tente de novo.';
+      return;
+    }
     if (r === 'nao') apagarCookies();
-    else carregar();
+    mostrar();
   });
+  mostrar();
+  botao.hidden = false;
 }

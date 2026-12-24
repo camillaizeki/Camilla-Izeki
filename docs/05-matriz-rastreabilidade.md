@@ -29,7 +29,7 @@ Liga objetivos de negócio ([01](01-visao-negocio.md#13-objetivos)), funcionalid
 | OB-07 | F18 Página do aluno | RF-28, RF-29, RF-30 | RN-19 a RN-25, RN-50 | `public/js/aluno.js`; `GET /api/aluno/:token`, `POST .../paguei`; `lib/jornada.js` `calcular()`, `fases()`; `lib/pix.js` | `logica.test.js`, `api.test.js` | Implementado |
 | OB-07 | F19 Conquista | RF-31, RF-23 | RN-50, RN-30 | rotas `foto`, `frases`, `ia/frases`; `painel.js` `abaArte()` | `api.test.js` | Implementado |
 | OB-08 | F20 Assinatura | RF-06, RF-35, RF-36, RF-37 | RN-37, RN-38, RN-39, RN-40 | `lib/assinatura.js`, `lib/mercadopago.js`; `src/api.js` `rotasAssinatura()`, `liberarPagamento()`, `retirarPagamento()`, `registrarPagamentoMP()`, `registrarCobranca()`; `public/js/planos.js` | `assinatura.test.js`, `renovacao.test.js`, `estorno.test.js` | Implementado |
-| OB-08 | F21 Administração | RF-38 | RN-37, RN-40, RN-45 | `rotasAdmin()`, `resumoAdmin()`, `listarUsuarios()`; `public/js/admin.js` | `assinatura.test.js`, `exclusao-e-backup.test.js`, `estorno.test.js` | Implementado |
+| OB-08 | F21 Administração | RF-38, RF-50 | RN-37, RN-40, RN-45, RN-57 | `rotasAdmin()`, `resumoAdmin()`, `listarUsuarios()`; `lib/analytics.js`, `lib/uso.js`; `public/js/admin.js` | `visitas.test.js`, `assinatura.test.js`, `exclusao-e-backup.test.js`, `estorno.test.js` | Implementado |
 | OB-09 | F22 Exportação e exclusão | RF-39, RF-40 | RN-42, RN-43 | `lib/exportar.js`; rotas `conta/exportar`, `conta/excluir`; `painel.js` `cartaoExportar()`, `cartaoApagarConta()` | `dados-e-termos.test.js`, `exclusao-e-backup.test.js`, `revisao.test.js` | Implementado |
 | OB-10 | F23 Cópias de segurança | RF-41 | RN-45 | `lib/backup.js`; `src/worker.js` `scheduled`; rotas `admin/backups*`; `scripts/restaurar-backup.mjs` | `exclusao-e-backup.test.js`, `revisao.test.js` | Implementado |
 | OB-09 | F24 Registros de acesso | RF-42 | RN-44 | `registrarAcesso()`; tabela `acessos`; `lib/avisos.js` (limpeza) | `revisao.test.js` | Implementado |
@@ -54,6 +54,7 @@ Use esta tabela para saber o que revisar (e retestar) quando um arquivo mudar.
 | `lib/exportar.js` | RF-39 | RN-43 | `dados-e-termos.test.js`, `revisao.test.js` |
 | `lib/avisos.js` / `lib/webpush.js` | RF-27, RF-42 | RN-36, RN-44 | `aniversario.test.js`, `revisao.test.js` |
 | `lib/pix.js` | RF-29 | RN-25 | `logica.test.js` |
+| `lib/analytics.js` / `lib/uso.js` | RF-50 | RN-57 | `visitas.test.js` |
 | `public/js/proposta-modelo.js` | RF-26 | RN-35 | `proposta.test.js` |
 | `public/js/aniversario.js` | RF-27 | RN-36 | `aniversario.test.js` |
 | `public/comprovante/extracao.js` | RF-21 | RN-47 | `comprovante-leitura.test.js`, `comprovantes.test.js` |

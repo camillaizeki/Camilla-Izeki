@@ -3,6 +3,7 @@ import { api, el, icone, campo, meses, reais, paraCentavos, copiar, montar, form
 import { iniciarInstalacao, avisoInstalar, secaoInstalar } from './instalar.js';
 import { blocoPlanos, blocoRenovacao, textoSituacao, voltaDoCheckout, avisoPagamento, ocupado, escolherPlanoInicial } from './planos.js';
 import { registrarConversao } from './medicao.js';
+import { contarTela } from './uso.js';
 import { cartaoSuporte, botoesSuporte } from './suporte.js';
 import { abrirLeitorComprovante, abrirSeCompartilhado } from '../comprovante/leitor-ui.js';
 import { DIAS, DIAS_CURTOS, ORDEM_DIAS, DURACOES, rotuloHora, chaveHorario, horariosDaGrade, horariosDoDia, resumoHorarios, textoHorariosLivres, minutos, paraHora, problemasDaAgenda, periodosDosHorarios, MAX_PERIODOS, MAX_AVULSOS, nomesCurtos, textoDaCelula, resumoOcupacao, faixasDa, FAIXAS_PADRAO } from './agenda.js';
@@ -3464,6 +3465,7 @@ function desenhar() {
   const soOnline = dados.personal.modalidades === 'online';
   if (soOnline && aba === 'agenda') aba = 'inicio';
   const abas = [['inicio', 'Início'], ['alunos', 'Alunos'], ...(soOnline ? [] : [['agenda', 'Agenda']]), ['novos', novos ? `Novos (${novos})` : 'Novos'], ['arte', 'Conquista'], ['conta', 'Conta']];
+  contarTela('painel:' + aba);
   const conteudo = { inicio: abaInicio, alunos: abaAlunos, agenda: abaAgenda, novos: abaNovos, arte: abaArte, conta: abaConta }[aba];
   const folhas = { fila: folhaFila, aluno: folhaAluno, pagar: folhaPagar, form: folhaFormulario, pacote: folhaPacote, aula: folhaAula, planos: folhaPlanos, agenda: folhaConfigAgenda, horarios: folhaHorarios, faixas: folhaFaixas,
     modeloProposta: folhaModeloProposta, novaProposta: folhaNovaProposta, proposta: folhaProposta };

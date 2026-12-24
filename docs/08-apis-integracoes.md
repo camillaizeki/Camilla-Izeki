@@ -202,6 +202,8 @@ O app ignora o conteúdo e consulta `GET /v1/payments/1234567890`. Tipos aceitos
 | `POST /api/admin/pagamentos/:id/verificar` | Adm | — | `{ status }` |
 | `GET/PUT /api/admin/config` | Adm | preços, `diasTeste`, `descontoPix`, `parcelasMax` | `{ config, planos, configurado, avisoProtegido, chavePublica }` |
 | `GET /api/admin/backups` · `POST` · `GET /api/admin/backups/:data` | Adm | — | lista / nova cópia / arquivo JSON |
+| `GET /api/admin/visitas?dias=<1\|7\|28\|90>` | Adm | — | `{ dias, analytics: { configurado, erro?, agora, totais, anterior, porDia, origens, videos, acoes, cidades, aparelhos, horas }, uso: { painel, alunos } }` |
+| `POST /api/uso` | Púb (telas do aluno) / P\* (telas do painel) | `{ tela }` | `{ ok }`; soma uma abertura (RN-57) |
 
 ### 8.2.10 Rotas fora de `/api`
 
@@ -226,5 +228,6 @@ O app ignora o conteúdo e consulta `GET /v1/payments/1234567890`. Tipos aceitos
 | RI-05 | WhatsApp | links `https://wa.me/<número>?text=` | — | — | — |
 | RI-06 | Padrão Pix (BR Code) | geração local do código | — | — | — |
 | RI-07 | Google Fonts | fontes | — | — | usa fonte do aparelho |
+| RI-09 | Google Analytics Data API (`analyticsdata.googleapis.com`) | `batchRunReports` e `runRealtimeReport` da propriedade da página de vendas | conta de serviço só de leitura (`GA_CREDENCIAL`) | sem retentativa; relatórios guardados por 5 min | mensagem na aba Visitas; o contador continua |
 
-**Segredos e variáveis** (configurados na Cloudflare, nunca no código): `ADMIN_KEY`, `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET`, opcionais `AI_MODEL`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `EMAIL_CONTATO`. Detalhes em [11](11-instalacao-operacao.md#114-variáveis-de-ambiente-e-segredos).
+**Segredos e variáveis** (configurados na Cloudflare, nunca no código): `ADMIN_KEY`, `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET`, opcionais `AI_MODEL`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `EMAIL_CONTATO`, `GA_CREDENCIAL`. Detalhes em [11](11-instalacao-operacao.md#114-variáveis-de-ambiente-e-segredos).

@@ -116,7 +116,9 @@
 
 <h2>12. Armazenamento no navegador</h2>
 <p>O app guarda informações no seu navegador para manter você conectado e funcionar como app instalado na tela de início. O app não usa cookies de publicidade.</p>
-<p>Na página de apresentação, usamos o Google Analytics, que grava cookies, só para medir a audiência: quantas pessoas visitam a página, de onde vêm e o que tocam. A base legal é o legítimo interesse (LGPD, art. 7º, IX). Não usamos esses dados para publicidade nem para identificar você. Para se opor, toque em "Preferências de medição", no pé da página, e em "Desligar": a medição para e os cookies são apagados neste navegador. Essa ferramenta não é carregada no painel nem nas páginas dos alunos; se a sua visita à página de apresentação foi medida, só registramos que a conta foi criada ou a assinatura paga. Veja <a href="https://policies.google.com/technologies/partner-sites?hl=pt-BR">como o Google usa essas informações</a>.</p>
+<p>Na página de apresentação, usamos o Google Analytics, que grava cookies, só para medir a audiência: quantas pessoas visitam a página, de onde vêm e o que tocam. A base legal é o legítimo interesse (LGPD, art. 7º, IX). Não usamos esses dados para publicidade nem para identificar você. Se você não quiser ser medido, toque no botão abaixo: a medição para e os cookies são apagados neste navegador. Essa ferramenta não é carregada no painel nem nas páginas dos alunos; se a sua visita à página de apresentação foi medida, só registramos que a conta foi criada ou a assinatura paga. Veja <a href="https://policies.google.com/technologies/partner-sites?hl=pt-BR">como o Google usa essas informações</a>.</p>
+<p><button type="button" class="link" id="medicao" hidden>Desligar a medição</button> <span class="pequeno suave" id="medicao-situacao" role="status"></span></p>
+<p>No painel e nas páginas dos alunos, o próprio Renova.AI conta quantas vezes cada tela é aberta por dia, para saber o que melhorar. É só a quantidade: não guardamos quem abriu, não usamos cookies para isso e não enviamos esse número a ninguém.</p>
 
 <h2>13. Alterações</h2>
 <p>Podemos atualizar esta política. Mudanças relevantes serão avisadas no app antes de valerem.</p>
@@ -131,6 +133,10 @@ document.getElementById("voltar").addEventListener("click", function (e) {
     history.back();
   }
 });
+</script>
+<script type="module">
+import { botaoDeMedicao } from "/js/medicao.js";
+botaoDeMedicao(document.getElementById("medicao"), document.getElementById("medicao-situacao"));
 </script>
 </body>
 </html>

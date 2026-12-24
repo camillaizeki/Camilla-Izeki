@@ -2,6 +2,7 @@
 import { api, el, campo, montar, mascararWhats, formatarWhats } from './comum.js';
 import { DIAS, ORDEM_DIAS, rotuloHora, chaveHorario, resumoHorarios } from './agenda.js';
 import { campoAniversario } from './campo-aniversario.js';
+import { contarTela } from './uso.js';
 
 const slug = decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
 let personal = null;
@@ -455,6 +456,7 @@ function desenhar(anterior) {
 
 try {
   const dadosConvite = await api('convite/' + slug);
+  contarTela('aluno:convite');
   personal = dadosConvite.personal;
   // O personal ainda está montando a agenda: o cadastro espera, para ninguém entrar sem horário.
   if (dadosConvite.configurando) {

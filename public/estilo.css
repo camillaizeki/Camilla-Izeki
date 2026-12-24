@@ -363,6 +363,7 @@ body.admin #app { max-width: 980px; }
 .tabela tr.clicavel { cursor: pointer; }
 .tabela tr.clicavel:hover td { background: var(--marca-suave); }
 .tabela .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) { .tabela.justa th, .tabela.justa td { padding: 10px 6px; font-size: 12px; } .tabela.justa th:first-child, .tabela.justa td:first-child { overflow-wrap: anywhere; } }
 .acoes { display: flex; flex-wrap: wrap; gap: 8px; }
 .acoes .botao { width: auto; padding: 0 16px; }
 .campo-busca { min-height: 44px; padding: 0 14px; border: 1.5px solid var(--linha-forte); border-radius: 13px; font: inherit; background: var(--superficie); width: 100%; }

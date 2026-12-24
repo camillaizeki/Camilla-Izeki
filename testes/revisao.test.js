@@ -106,7 +106,7 @@ test('versão 15 do banco: vencimentos com dia inexistente passam para o último
   await prepararBanco(db);
   const v = Object.fromEntries(db.sqlite.prepare('SELECT mes, vencimento FROM pagamentos').all().map((x) => [x.mes, x.vencimento]));
   assert.deepEqual(v, { '2026-02': '2026-02-28', '2026-04': '2026-04-30', '2028-02': '2028-02-29', '2026-03': '2026-03-31', '2026-05': '2026-05-05', '2026-06': null });
-  assert.equal(db.sqlite.prepare("SELECT valor FROM meta WHERE chave = 'versao'").get().valor, '15');
+  assert.equal(db.sqlite.prepare("SELECT valor FROM meta WHERE chave = 'versao'").get().valor, '16');
 });
 
 test('planilha de pagamentos: mês antes do controle e mês em pausa não aparecem como atraso', async () => {
