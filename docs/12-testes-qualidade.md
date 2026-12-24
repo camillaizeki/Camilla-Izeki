@@ -47,7 +47,7 @@ Ferramentas: `node:test` e `node:assert` (nativos do Node 22+), banco `node:sqli
 | `modalidade.test.js` | 2 | personal dos dois jeitos, só online | RF-07, RF-19 · RN-28, RN-33 |
 | `proposta.test.js` | 5 | CPF, condições, modelo, envio→aceite→cadastro, texto próprio | RF-26 · RN-35 |
 | `dados-e-termos.test.js` | 4 | termos, autorizações (saúde, imagem), exportação, CSV | RF-05, RF-25, RF-39 · RN-34, RN-41, RN-43 |
-| `vendas.test.js` | 4 | preços públicos, preços e links da página de vendas, medição coerente com o aviso e a política | RF-48, RF-49 · RN-54, RN-55 |
+| `vendas.test.js` | 4 | preços públicos, preços e links da página de vendas, medição coerente com as preferências e a política | RF-48, RF-49 · RN-54, RN-55 |
 | `exclusao-e-backup.test.js` | 5 | exclusão de conta, cópias (8, sem sessões, SQL, lista, falha) | RF-40, RF-41 · RN-42, RN-45 |
 | `migracao.test.js` | 2 | conversão da primeira versão; versão 2 | RNF-09 |
 | `revisao.test.js` | 8 | pausa "voltar a cobrar", vários meses, vencimento 31, versão 15, planilha, convite (WhatsApp), registros de acesso, cópia sem fotos | RF-11, RF-15, RF-16, RF-39, RF-41, RF-42 · RN-02, RN-05, RN-10, RN-13, RN-26, RN-44, RN-45 |
