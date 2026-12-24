@@ -1,7 +1,7 @@
 // Medição de visitas e conversões, só com o aceite da pessoa (LGPD).
-// Para ligar, preencha os dois códigos abaixo e publique junto o texto da Política de privacidade (docs/11, seção 11.12).
-// Com os códigos vazios, nada é carregado e o aviso não aparece.
-export const GA4_ID = ''; // ex.: G-XXXXXXXXXX
+// Google Analytics ligado. Para ligar o Meta Pixel, preencha o código e publique junto o aviso da página e a Política de privacidade (docs/11, seção 11.12).
+// Ferramenta com código vazio não é carregada; com os dois vazios, o aviso não aparece.
+export const GA4_ID = 'G-VMB884YPQW';
 export const META_PIXEL_ID = ''; // ex.: 123456789012345
 
 const CHAVE = 'renova-medicao'; // 'sim' ou 'nao'
@@ -30,7 +30,8 @@ export function carregar() {
     window.dataLayer = window.dataLayer || [];
     window.gtag = function gtag() { window.dataLayer.push(arguments); };
     window.gtag('js', new Date());
-    window.gtag('config', GA4_ID);
+    // Só medição: sem sinais nem personalização de anúncios.
+    window.gtag('config', GA4_ID, { allow_google_signals: false, allow_ad_personalization_signals: false });
     script('https://www.googletagmanager.com/gtag/js?id=' + GA4_ID);
   }
   if (META_PIXEL_ID) {
