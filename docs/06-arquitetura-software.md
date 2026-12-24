@@ -67,8 +67,10 @@ O Renova.AI é um **monólito serverless** em um único **Cloudflare Worker**:
 │   ├── exportar.js        CSV e JSON do personal
 │   └── pagina.js          entrega de página para endereço bonito
 ├── public/                tudo que o navegador baixa
-│   ├── *.html             painel, convite, aluno, proposta, admin, termos, privacidade, início
-│   ├── estilo.css         identidade visual
+│   ├── *.html             painel, convite, aluno, proposta, admin, termos, privacidade, página de vendas (index), medicao
+│   ├── estilo.css         identidade visual do app
+│   ├── vendas.css, vendas/, fontes/   estilo, telas e fontes da página de vendas
+│   ├── robots.txt, sitemap.xml, _headers   buscadores e cache
 │   ├── manifest.webmanifest, sw.js, icones/
 │   ├── js/                telas e regras compartilhadas
 │   └── comprovante/       leitura de comprovantes (extração, OCR/PDF, tela, compartilhamento)
@@ -453,3 +455,4 @@ Detalhado em [13-seguranca-governanca.md](13-seguranca-governanca.md).
 | DA-10 | Mensalidades geradas na leitura | Dispensa agendador por aluno | `sincronizar()` |
 | DA-11 | Sem lojas de apps (PWA) | Decisão de produto | `instalar.js` |
 | DA-12 | Cópia semanal no KV, sem fotos | Limite de 25 MB do KV | `lib/backup.js` |
+| DA-13 | Google Analytics e Meta Pixel fora do painel; conversão enviada por página vazia em iframe | O painel tem dados de alunos, inclusive de saúde | `public/js/medicao.js`, `public/medicao.html` |

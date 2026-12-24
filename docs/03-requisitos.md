@@ -86,7 +86,9 @@ Requisitos **recuperados do código** (engenharia reversa): não havia documento
 | RF-40 | O personal apaga a própria conta | Direito de exclusão | Senha + confirmação; renovação cancelada antes | RN-42 | `conta/excluir` · `exclusao-e-backup.test.js` | Implementado |
 | RF-41 | O sistema faz cópia semanal e a administração restaura quando preciso | Continuidade | 8 cópias; sem fotos; restauração preserva fotos | RN-45 | `lib/backup.js` · `exclusao-e-backup.test.js`, `revisao.test.js` | Implementado |
 | RF-42 | O sistema guarda registros de acesso por 6 meses | Marco Civil | Eventos de RN-44; limpeza diária | RN-44 | `registrarAcesso()` · `revisao.test.js` | Implementado |
-| RF-43 | O painel funciona como app instalável e recebe comprovantes compartilhados (Android) | Uso no celular | Manifest, service worker e `share_target` | — | `manifest.webmanifest`, `sw.js` | Implementado |
+| RF-43 | O painel funciona como app instalável e recebe comprovantes compartilhados (Android) | Uso no celular | Manifest, service worker e `share_target`; botão de instalar sempre visível até instalar | RN-56 | `manifest.webmanifest`, `sw.js` | Implementado |
+| RF-48 | O visitante conhece o produto na página inicial e chega ao cadastro ou ao plano escolhido em um toque | Converter visitas das redes em testes e assinaturas | Botões abrem o cadastro; plano escolhido chega selecionado; preços iguais aos do app | RN-55 | `public/index.html`, `GET /api/planos` · `vendas.test.js` | Implementado |
+| RF-49 | O negócio mede visitas e conversões com Google Analytics e Meta Pixel | Saber quais vídeos trazem clientes | Nada carrega sem aceite; nenhum código de terceiros no painel | RN-54 | `public/js/medicao.js` · `vendas.test.js` (política) | Implementado, desligado até ter os códigos [V] |
 
 ## 3.2 Requisitos não funcionais
 
@@ -133,6 +135,5 @@ Requisitos **recuperados do código** (engenharia reversa): não havia documento
 | Parcial | Acessibilidade sem auditoria | RNF-14 | Auditar com leitor de tela |
 | Parcial | Sem limite de tentativas de login, recuperação e chave de administração | rotas `conta/entrar`, `conta/redefinir`, `admin/entrar` | Ver [13](13-seguranca-governanca.md) |
 | Lacuna | Não há testes automatizados das telas (front-end) | `testes/` só cobre servidor e regras | Ver [12](12-testes-qualidade.md) |
-| Lacuna | Não há landing page para o personal | `public/index.html` | Decisão de negócio pendente [V] |
 | Lacuna | `LEIAME.md` citado em `public/comprovante/leitor-ui.js` não existe | — | Remover a menção ou apontar para este documento |
 | Lacuna | Exclusão automática após 90 dias sem acesso | Termos citam o prazo; decisão registrada de não automatizar | Manter decisão documentada [V] |

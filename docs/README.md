@@ -9,9 +9,9 @@ Documentação integrada de negócio, requisitos, arquitetura e operação do **
 | # | Documento | Para quem | Conteúdo |
 |---|---|---|---|
 | 01 | [Visão de negócio](01-visao-negocio.md) | todos | problema, objetivos (OB), público, atores, processos, escopo, indicadores |
-| 02 | [Funcionalidades](02-funcionalidades.md) | negócio, analistas | F01–F26 com fluxos, exceções, regras e componentes |
+| 02 | [Funcionalidades](02-funcionalidades.md) | negócio, analistas | F01–F27 com fluxos, exceções, regras e componentes |
 | 03 | [Requisitos](03-requisitos.md) | analistas, devs | RF, RNF, RI, implícitos e lacunas |
-| 04 | [Regras de negócio](04-regras-negocio.md) | negócio, devs | RN-01–RN-53 com implementação e teste |
+| 04 | [Regras de negócio](04-regras-negocio.md) | negócio, devs | RN-01–RN-56 com implementação e teste |
 | 05 | [Matriz de rastreabilidade](05-matriz-rastreabilidade.md) | analistas, devs | objetivo → funcionalidade → requisito → regra → código → teste; análise de impacto |
 | 06 | [Arquitetura de software](06-arquitetura-software.md) | arquitetos, devs | AS-IS, tecnologias, diagramas C4, sequência, implantação, modelo de dados, decisões |
 | 07 | [Documentação técnica](07-documentacao-tecnica.md) | devs | módulos, funções, esquema do banco, como implementar com segurança |
@@ -75,3 +75,4 @@ Documentação integrada de negócio, requisitos, arquitetura e operação do **
 | 14/12/2026 | Exemplos dos campos sem nomes comerciais de lugares, academias e certificações (modelo da proposta e manual)|
 | 14/12/2026 | Prévias por branch (Worker Previews) com banco D1 só de testes; corrige a falha do build das branches |
 | 14/12/2026 | Agenda: horários avulsos, compromissos do personal, nomes de duplas e turmas no mapa, cartão de ocupação com períodos do dia e "Baixar minha semana" (RF-44–RF-47, RN-51–RN-53; RN-29 e RN-31 ajustadas) |
+| 23/12/2026 | Página de vendas para o personal em `/`, com cadastro e plano em um toque, preços do app e medição com aceite, desligada; botão "Instalar o app" sempre visível até instalar (F25, F27, RF-43, RF-48, RF-49, RN-54–RN-56; D-17 resolvido) |

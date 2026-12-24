@@ -32,6 +32,7 @@ Todas as funcionalidades abaixo estão **implementadas e em produção [C]**. Ca
 | [F24](#f24) | Registros de acesso | Sistema | — |
 | [F25](#f25) | App na tela de início e compartilhamento | Personal | PWA |
 | [F26](#f26) | Suporte | Personal | Conta, telas de erro |
+| [F27](#f27) | Página de vendas | Visitante | `/` |
 
 ---
 
@@ -261,7 +262,7 @@ Todas as funcionalidades abaixo estão **implementadas e em produção [C]**. Ca
 ## F25 · App na tela de início e compartilhamento
 
 - **Objetivo:** usar o painel como app no celular, sem lojas.
-- **Fluxo:** aviso "Coloque o Renova.AI na tela de início" (Android: botão; iPhone: passo a passo do Safari; "Agora não" adia 7 dias); depois de instalado no Android, o Renova.AI aparece no "Compartilhar" do WhatsApp para comprovantes.
+- **Fluxo:** cartão com o botão "Instalar o app" em todas as abas do painel, sempre que o app não está instalado naquele aparelho (RN-56). O botão abre o pedido do navegador ou, quando ele não existe (iPhone), o passo a passo; no navegador do Instagram e parecidos, no Android, vira "Abrir no Chrome para instalar"; depois de instalado no Android, o Renova.AI aparece no "Compartilhar" do WhatsApp para comprovantes.
 - **Componentes:** `public/manifest.webmanifest`, `public/sw.js`, `public/js/instalar.js`, `public/comprovante/sw-compartilhamento.js`.
 
 <a id="f26"></a>
@@ -269,3 +270,16 @@ Todas as funcionalidades abaixo estão **implementadas e em produção [C]**. Ca
 
 - **Fluxo:** cartões e botões de WhatsApp e e-mail com a mensagem começada (motivo e conta), na aba Conta, na tela travada e em "Esqueci minha senha".
 - **Componentes:** `public/js/suporte.js`.
+
+<a id="f27"></a>
+## F27 · Página de vendas
+
+- **Objetivo:** transformar quem chega das redes sociais em teste grátis ou assinatura.
+- **Atores:** visitante (personal ainda sem conta).
+- **Conteúdo:** abertura com a tela real do app, situações do dia a dia, recursos, primeiros passos, instalação sem loja (vantagens, botão e passo a passo de Android e iPhone), teste grátis, planos, história do app, segurança, perguntas frequentes e chamada final. Botão fixo no pé da tela, no celular. As telas são do app, com alunos fictícios; a foto na imagem de conquista é de uma personal de verdade, sem o texto da blusa; usada com a autorização dela (23/12/2026). A seção da história usa a foto e os nomes das duas criadoras, enviados por elas.
+- **Fluxo (testar):** "Testar grátis" → `/painel?criar=1` → formulário de criar conta já aberto → primeiro acesso (F03).
+- **Fluxo (assinar):** "Assinar o anual" → `/painel?criar=1&plano=anual` → cria a conta → guarda o código → tela de planos com o plano já escolhido, antes do primeiro acesso → Pix ou cartão (F20). "Agora não, quero testar grátis primeiro" segue sem pagar. Quem já está conectado vai direto aos planos.
+- **Alternativos:** no navegador do Instagram, Facebook ou TikTok, a seção de instalação mostra "Abrir no Chrome para instalar" (Android) ou explica como abrir no Safari (iPhone); no celular, só o passo a passo daquele aparelho fica aberto; no Android, o botão da própria página instala o app.
+- **Exceções:** sem resposta de `GET /api/planos`, ficam os preços escritos no HTML; plano desconhecido no endereço é ignorado; conta com cortesia não vê a tela de planos.
+- **Regras:** RN-54, RN-55, RN-37.
+- **Componentes:** `public/index.html`, `public/vendas.css`, `public/js/vendas.js`, `public/js/medicao.js`, `public/medicao.html`; `telaPlanoPedido()` em `painel.js`; `escolherPlanoInicial()` em `planos.js`; rota `GET /api/planos`; `public/robots.txt`, `public/sitemap.xml`, `public/_headers`.

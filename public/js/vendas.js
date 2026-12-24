@@ -1,0 +1,68 @@
+// Página de vendas (/): preços em dia, instruções para o aparelho da pessoa, barra fixa e medição.
+import { dentroDeApp, ehAndroid, ehIOS, iniciarInstalacao, instalado, instalarAgora, linkChrome } from './instalar.js';
+import { iniciarMedicao, medir } from './medicao.js';
+
+// Os valores do HTML são os do lançamento. Se a administração mudar os preços ou os dias de teste, a página acompanha.
+async function atualizarPrecos() {
+  const r = await fetch('/api/planos');
+  if (!r.ok) return;
+  const { diasTeste, planos } = await r.json();
+  const reais = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const por = (seletor, texto, base = document) => base.querySelectorAll(seletor).forEach((n) => { n.textContent = texto; });
+  if (diasTeste > 1) por('[data-dias]', diasTeste);
+  por('[data-desconto]', planos.descontoPix);
+  document.querySelectorAll('[data-plano]').forEach((cartao) => {
+    const p = planos[cartao.dataset.plano];
+    por('[data-cartao]', reais(p.cartao), cartao);
+    por('[data-mes]', reais(p.porMes), cartao);
+    por('[data-pix]', reais(p.pix), cartao);
+    por('[data-economia]', reais(p.economia), cartao);
+  });
+}
+atualizarPrecos().catch(() => { /* sem conexão: ficam os valores do HTML */ });
+
+// Instalação: no celular fica aberto só o passo a passo do aparelho da pessoa, e o botão instala direto quando o navegador deixa.
+const aparelhos = document.getElementById('aparelhos');
+const passos = (qual) => aparelhos.querySelector(`[data-aparelho="${qual}"]`);
+if (ehIOS || ehAndroid) {
+  const [meu, outro] = ehIOS ? ['iphone', 'android'] : ['android', 'iphone'];
+  aparelhos.prepend(passos(meu));
+  passos(outro).open = false;
+}
+const acao = document.getElementById('instalar-acao');
+const botaoInstalar = document.getElementById('botao-instalar');
+let instalavel = false;
+function mostrarInstalacao() {
+  const chrome = document.getElementById('abrir-chrome');
+  const noAppDeRede = dentroDeApp && (ehIOS || ehAndroid);
+  acao.hidden = instalado() || !(noAppDeRede || ehAndroid || instalavel);
+  botaoInstalar.hidden = noAppDeRede;
+  chrome.hidden = !(noAppDeRede && ehAndroid);
+  chrome.href = linkChrome('/?instalar');
+  document.getElementById('aviso-navegador').hidden = !(noAppDeRede && ehIOS);
+}
+window.addEventListener('beforeinstallprompt', () => { instalavel = true; });
+iniciarInstalacao(mostrarInstalacao);
+mostrarInstalacao();
+// Quem veio do Instagram pelo botão "Abrir no Chrome" continua do mesmo ponto.
+if (new URLSearchParams(location.search).has('instalar')) document.getElementById('instalar').scrollIntoView();
+botaoInstalar.addEventListener('click', async () => {
+  if (await instalarAgora()) return;
+  // O navegador não ofereceu o pedido: mostra o caminho pelo menu.
+  botaoInstalar.textContent = 'Toque em ⋮ e escolha “Adicionar à tela inicial”';
+});
+
+// O botão fixo aparece depois da abertura e some onde já há um botão grande de decisão.
+const barra = document.getElementById('barra-fixa');
+const visiveis = new Set();
+const observador = new IntersectionObserver((itens) => {
+  itens.forEach((i) => (i.isIntersecting ? visiveis.add(i.target) : visiveis.delete(i.target)));
+  barra.hidden = visiveis.size > 0;
+});
+document.querySelectorAll('.abertura, .gratis, .precos, .final').forEach((n) => observador.observe(n));
+
+document.addEventListener('click', (e) => {
+  const alvo = e.target.closest('[data-evento]');
+  if (alvo) medir(alvo.dataset.evento, { local: alvo.dataset.local });
+});
+iniciarMedicao();

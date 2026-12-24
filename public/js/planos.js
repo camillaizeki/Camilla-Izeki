@@ -4,6 +4,13 @@ import { SUPORTE_EMAIL, SUPORTE_WHATSAPP_TEXTO } from './suporte.js';
 
 let plano = 'anual';
 let forma = 'pix'; // pix | cartao
+
+// Plano escolhido na página de vendas (/painel?plano=anual).
+export function escolherPlanoInicial(id) {
+  if (!['mensal', 'trimestral', 'semestral', 'anual'].includes(id)) return false;
+  plano = id;
+  return true;
+}
 let enviando = false;
 let erroPlano = '';
 let pixAberto = null; // { id, valor, pix: { copiaECola, qrBase64 } } enquanto o Pix aguarda pagamento

@@ -1,7 +1,8 @@
 // Painel do personal: renovações, agenda, novos alunos, arte e conta.
 import { api, el, icone, campo, meses, reais, paraCentavos, copiar, montar, formatarWhats, mascararWhats, avisoFlutuante } from './comum.js';
 import { iniciarInstalacao, avisoInstalar, secaoInstalar } from './instalar.js';
-import { blocoPlanos, blocoRenovacao, textoSituacao, voltaDoCheckout, avisoPagamento, ocupado } from './planos.js';
+import { blocoPlanos, blocoRenovacao, textoSituacao, voltaDoCheckout, avisoPagamento, ocupado, escolherPlanoInicial } from './planos.js';
+import { registrarConversao } from './medicao.js';
 import { cartaoSuporte, botoesSuporte } from './suporte.js';
 import { abrirLeitorComprovante, abrirSeCompartilhado } from '../comprovante/leitor-ui.js';
 import { DIAS, DIAS_CURTOS, ORDEM_DIAS, DURACOES, rotuloHora, chaveHorario, horariosDaGrade, horariosDoDia, resumoHorarios, textoHorariosLivres, minutos, paraHora, problemasDaAgenda, periodosDosHorarios, MAX_PERIODOS, MAX_AVULSOS, nomesCurtos, textoDaCelula, resumoOcupacao, faixasDa, FAIXAS_PADRAO } from './agenda.js';
@@ -19,6 +20,7 @@ let modalidadeVista = 'todas'; // filtro da lista de alunos: todas, presencial o
 let desfazer = null; // último pagamento marcado, para poder desfazer
 let erro = '';
 let modoConta = 'entrar';
+let planoPedido = false; // veio da página de vendas para assinar: os planos abrem antes do primeiro acesso
 let sugestoes = [];
 let codigoNovo = ''; // código de recuperação recém-gerado, mostrado uma vez
 let apagarAberto = false; // formulário de apagar a conta aberto
@@ -74,9 +76,25 @@ function folhaPlanos() {
   ];
 }
 
+// Quem tocou em "Assinar" na página de vendas vê os planos logo depois de criar a conta ou entrar.
+function telaPlanoPedido() {
+  if (!planos) carregarPlanos().then(() => { if (planoPedido && planos) desenhar(); });
+  const teste = dados.personal.assinatura.situacao === 'teste';
+  return [
+    el('header', { class: 'cabeca' },
+      el('img', { class: 'cabeca-icone', src: '/icones/icone-192.png', alt: '' }),
+      el('p', { class: 'logo-texto' }, 'Renova', el('span', {}, '.AI'))
+    ),
+    folhaPlanos(),
+    el('button', { class: 'link', onclick: () => { planoPedido = false; desenhar(); } }, teste ? 'Agora não, quero testar grátis primeiro' : 'Ir para o painel'),
+  ];
+}
+
 // Pix aprovado com a tela aberta: fecha a janela de planos e recarrega o painel já liberado.
 async function pixConfirmado(r) {
+  registrarConversao('assinatura');
   msgPagamento = r;
+  planoPedido = false;
   folha = null;
   await carregar();
   desenhar();
@@ -273,6 +291,7 @@ function telaConta() {
         const r = await api('conta/criar', 'POST', { nome: f.nome.value, email: f.email.value, senha: f.senha.value, slug: f.slug.value, aceiteTermos: f.aceite.checked });
         codigoNovo = r.codigo;
         aba = 'conta';
+        registrarConversao('cadastro');
       } else if (esqueci) {
         const r = await api('conta/redefinir', 'POST', { email: f.email.value, codigo: f.codigo.value, senha: f.senha.value });
         codigoNovo = r.codigo;
@@ -3411,6 +3430,7 @@ function desenhar() {
   if (!dados && travado) return montar(telaTravada());
   if (!dados) return montar(telaConta());
   if (dados.personal.termosPendentes) return montar(telaTermos());
+  if (planoPedido && dados.personal.assinatura.situacao !== 'cortesia') return montar(telaPlanoPedido());
   // Primeiro acesso: antes do painel, o personal diz como atende (presencial, online ou os dois)
   // e, se atende presencial, monta a agenda ou escolhe "Não uso agenda". Quem atende só online não precisa de agenda.
   if (dados.personal.usaAgenda == null && !dados.personal.modalidadesDecidida) {
@@ -3420,6 +3440,7 @@ function desenhar() {
         el('div', {}, el('p', { class: 'logo-texto' }, 'Renova', el('span', {}, '.AI')), el('h1', {}, 'Painel de ' + P()))
       ),
       el('div', { class: 'coluna' },
+        avisoPagamento(msgPagamento),
         el('p', { class: 'aviso' }, 'Antes de começar, duas perguntas rápidas sobre o seu atendimento.'),
         erro && el('p', { class: 'erro', role: 'alert' }, erro),
         cartaoModalidades()
@@ -3434,6 +3455,7 @@ function desenhar() {
         el('img', { class: 'cabeca-icone', src: '/icones/icone-192.png', alt: '' }),
         el('div', {}, el('p', { class: 'logo-texto' }, 'Renova', el('span', {}, '.AI')), el('h1', {}, 'Painel de ' + P()))
       ),
+      avisoPagamento(msgPagamento),
       el('div', { class: 'coluna' }, folhaConfigAgenda())
     );
     return;
@@ -3471,12 +3493,23 @@ function desenhar() {
 }
 
 iniciarInstalacao(() => {
-  if (dados && !codigoNovo && !folha) desenhar();
+  if (dados && !codigoNovo && !folha && !planoPedido) desenhar();
 });
+
+// Botões da página de vendas: ?criar=1 abre o cadastro e ?plano=anual já deixa o plano escolhido.
+{
+  const busca = new URLSearchParams(location.search);
+  if (busca.has('criar') || busca.has('plano')) {
+    if (busca.has('criar')) modoConta = 'criar';
+    planoPedido = escolherPlanoInicial(busca.get('plano'));
+    history.replaceState(null, '', location.pathname);
+  }
+}
 
 try {
   const volta = voltaDoCheckout(async (r) => {
     // O Pix confirmou enquanto a tela estava aberta.
+    if (r.status === 'aprovado') registrarConversao('assinatura');
     msgPagamento = r;
     await carregar();
     desenhar();
@@ -3490,7 +3523,10 @@ try {
   estadoPush = await estadoDoPush();
   if (estadoPush === 'ativo') confirmarInscricao();
   msgPagamento = await volta;
-  if (msgPagamento?.status === 'aprovado') await carregar();
+  if (msgPagamento?.status === 'aprovado') {
+    registrarConversao('assinatura');
+    await carregar();
+  }
   desenhar();
   // Aberto pelo compartilhamento do WhatsApp (Android): o leitor já abre com o comprovante.
   if (dados && new URLSearchParams(location.search).has('comprovante')) abrirSeCompartilhado(await opcoesDoLeitor());

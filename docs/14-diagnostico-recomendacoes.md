@@ -6,7 +6,7 @@ Avaliação crítica do estado em **dezembro de 2026**, depois da revisão geral
 
 ## 14.1 Pontos fortes (manter)
 
-- Regras de negócio isoladas em funções puras e bem testadas (110 testes, sem dependências).
+- Regras de negócio isoladas em funções puras e bem testadas (114 testes, sem dependências).
 - Migrações aditivas e versionadas, com teste de conversão: seguro para clientes em produção.
 - Privacidade por desenho: comprovante no celular, hash no servidor, saúde com consentimento, exportação e exclusão.
 - Idempotência nos pagamentos (liberação única, estorno único, chave de idempotência no Mercado Pago).
@@ -44,7 +44,7 @@ Avaliação crítica do estado em **dezembro de 2026**, depois da revisão geral
 
 | ID | Ponto | Criticidade | Impacto | Esforço | Prioridade |
 |---|---|---|---|---|---|
-| D-17 | Landing page do personal inexistente (página inicial fala com o aluno) | Média (comercial) | Alto | M | P2 [V] |
+| D-17 | **Resolvido (23/12/2026):** página de vendas para o personal em `/` (F27) | — | — | — | — |
 | D-18 | Exclusão após 90 dias sem acesso só no texto | Baixa | Baixo | P | decisão registrada: não fazer |
 | D-19 | IA sem filtro automático de palavras proibidas na saída | Baixa | Baixo | P | P3 |
 | D-20 | Desempenho do painel com centenas de alunos não medido | Baixa | Médio | P | P3 |
@@ -94,7 +94,7 @@ flowchart LR
 4. **P2 · Alertas** (D-11): aviso ativo quando a cópia falhar ou atrasar e quando houver erro recorrente no webhook.
 5. **P2 · Preview com banco próprio** (D-05).
 6. **P2 · Auditoria da administração** (D-12).
-7. **P2 · Landing page do personal** (D-17), quando o negócio decidir.
+7. ~~**P2 · Landing page do personal** (D-17)~~: feito em 23/12/2026 (F27).
 8. **P3 · Modularizar `api.js` e `painel.js`** (D-03, D-04) aos poucos, a cada funcionalidade tocada.
 
 ## 14.5 Riscos de manutenção e escalabilidade

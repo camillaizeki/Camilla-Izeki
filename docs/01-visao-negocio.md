@@ -102,7 +102,7 @@ flowchart LR
 | P3. Ciclo mensal de recebimento | F07, F08, F09, F12, F13 |
 | P4. Acompanhamento financeiro | F10, F11, F22 (planilhas) |
 | P5. Relacionamento e engajamento | F17, F18, F19 |
-| P6. Assinatura do Renova.AI | F20, F21 |
+| P6. Divulgação e assinatura do Renova.AI | F27, F20, F21 |
 | P7. Privacidade e continuidade | F02, F22, F23, F24 |
 
 ## 1.8 Escopo e limitações
@@ -120,7 +120,7 @@ flowchart LR
 | Um personal por conta (sem equipes ou estúdios com vários profissionais) | [C] | modelo de dados (`personais` 1–N `alunos`) |
 | Limites: 500 alunos por personal, 60 frases, 2.000 propostas, 10 aparelhos com notificação | [C] | `src/api.js` |
 | Sem publicação em lojas de apps; instalação pela tela de início | Decisão [C] | `public/js/instalar.js` |
-| Página inicial (`/`) fala com o aluno; não há landing page para o personal | Lacuna conhecida [V] | `public/index.html` |
+| A página de vendas (`/`) não traz depoimentos: só entram quando forem reais e verificáveis | Decisão de comunicação [C] | `public/index.html` |
 | Indicadores de sucesso e metas comerciais | Não definidos [V] | — |
 
 ## 1.9 Indicadores de sucesso

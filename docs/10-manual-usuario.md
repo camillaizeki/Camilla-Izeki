@@ -10,17 +10,18 @@ Guia em linguagem simples para quem usa o Renova.AI: o **personal trainer**, o *
 
 ### A1. Como acessar
 
-1. No celular, abra o endereço do Renova.AI e toque em **"Sou personal: entrar ou criar conta"** (ou vá direto para `/painel`).
-2. Recomendado: coloque o app na tela de início. No **Android**, toque em **"Instalar"** no aviso; no **iPhone**, no Safari, toque em **Compartilhar → Adicionar à Tela de Início**. O aviso também fica na aba **Conta**.
+1. No celular, abra o endereço do Renova.AI e toque em **"Testar grátis"** para criar a conta, ou em **"Entrar"** se já tem uma (ou vá direto para `/painel`).
+2. Recomendado: coloque o app na tela de início. Toque em **"Instalar o app"**, que fica no topo do painel até você instalar. No **Android**, confirme em **Instalar**; no **iPhone**, o botão mostra os passos do Safari: **Compartilhar → Adicionar à Tela de Início**. No Safari do iPhone o botão continua aparecendo depois de instalar; abra pelo ícone.
 
 ### A2. Criar a conta (configuração inicial)
 
 **Cenário:** Rafa quer começar a usar o app.
 
-1. Toque em **"Sou novo por aqui: criar conta"**.
+1. Pela página inicial, **"Testar grátis"** já abre o cadastro. Pelo painel, toque em **"Sou novo por aqui: criar conta"**.
 2. Preencha **Seu nome**, **E-mail**, **senha** (8 caracteres ou mais) e o **nome do link de convite** (sugerido a partir do seu nome; só letras minúsculas, números e hífen). Ex.: `rafa` → seus alunos abrirão `.../c/rafa`.
 3. Marque **"Li e aceito os Termos de uso e a Política de privacidade"** e toque em **Criar conta**.
 4. **Guarde o código de recuperação** que aparece (formato `XXXX-XXXX-XXXX`). Ele aparece **uma única vez** e é o que permite criar uma senha nova se você esquecer.
+   Se você tocou em **"Assinar"** na página inicial, os planos aparecem em seguida. Para pagar depois, toque em **"Agora não, quero testar grátis primeiro"**.
 5. Responda **"Como você atende seus alunos?"**: Presencial, Online ou Os dois.
 6. Se atende presencial: configure seus **horários de atendimento** (A10) ou toque em **"Não uso agenda"**.
 7. Na aba **Conta**, cadastre sua **chave Pix**, o **nome de quem recebe** (como está no banco) e a **cidade**. Sem isso, o aluno não consegue pagar pelo link.
