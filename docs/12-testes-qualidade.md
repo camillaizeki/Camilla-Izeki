@@ -13,7 +13,7 @@ MP_SIMULADO=1 node testes/servidor-local.js  # com Mercado Pago simulado
 
 Ferramentas: `node:test` e `node:assert` (nativos do Node 22+), banco `node:sqlite` em memória com a interface do D1 (`testes/banco-falso.js`), Mercado Pago e IA simulados por funções injetadas no `env` (`MP_FETCH`, `AI`, `PUSH_FETCH`). Não há dependências externas.
 
-**Situação atual:** 19 arquivos, **114 testes, todos passando** (dezembro de 2026).
+**Situação atual:** 20 arquivos, **118 testes, todos passando** (dezembro de 2026).
 
 ## 12.2 Tipos de teste existentes
 
@@ -22,7 +22,7 @@ Ferramentas: `node:test` e `node:assert` (nativos do Node 22+), banco `node:sqli
 | **Unitário** (regras puras) | chama as funções de `lib/` e de `public/js/` compartilhados | `logica.test.js`, `comprovante-leitura.test.js`, partes de `agenda`, `anamnese`, `proposta`, `assinatura`, `aniversario` |
 | **Integração** (API + banco) | chama `atenderApi()` com `Request` real e banco SQLite em memória | `api.test.js`, `comprovantes.test.js`, `pacotes.test.js`, `revisao.test.js` |
 | **Integração com serviço simulado** | Mercado Pago, IA e Web Push falsos | `assinatura.test.js`, `renovacao.test.js`, `estorno.test.js`, `aniversario.test.js` |
-| **Migração** | cria o banco no formato antigo e roda `prepararBanco()` | `migracao.test.js`, `revisao.test.js` (versão 15) |
+| **Migração** | cria o banco no formato antigo e roda `prepararBanco()` | `migracao.test.js`, `revisao.test.js` (versão 16) |
 | **Funcional de ponta a ponta** | fluxos completos pela API (personal → aluno → pagamento) | `api.test.js` ("fluxo completo"), `proposta.test.js`, `agenda.test.js` ("fluxo") |
 | **Interface (front-end)** | **não automatizado**; conferência manual no servidor local | — |
 | **Desempenho** | **não existe** | — |
@@ -47,10 +47,11 @@ Ferramentas: `node:test` e `node:assert` (nativos do Node 22+), banco `node:sqli
 | `modalidade.test.js` | 2 | personal dos dois jeitos, só online | RF-07, RF-19 · RN-28, RN-33 |
 | `proposta.test.js` | 5 | CPF, condições, modelo, envio→aceite→cadastro, texto próprio | RF-26 · RN-35 |
 | `dados-e-termos.test.js` | 4 | termos, autorizações (saúde, imagem), exportação, CSV | RF-05, RF-25, RF-39 · RN-34, RN-41, RN-43 |
-| `vendas.test.js` | 4 | preços públicos, preços e links da página de vendas, medição coerente com as preferências e a política | RF-48, RF-49 · RN-54, RN-55 |
+| `vendas.test.js` | 4 | preços públicos, preços e links da página de vendas, medição coerente com a política | RF-48, RF-49 · RN-54, RN-55 |
+| `visitas.test.js` | 4 | aba Visitas sem credencial, leitura do Google simulado (JWT, funil, cache), mensagens de erro, contador sem identificação | RF-50 · RN-57 |
 | `exclusao-e-backup.test.js` | 5 | exclusão de conta, cópias (8, sem sessões, SQL, lista, falha) | RF-40, RF-41 · RN-42, RN-45 |
 | `migracao.test.js` | 2 | conversão da primeira versão; versão 2 | RNF-09 |
-| `revisao.test.js` | 8 | pausa "voltar a cobrar", vários meses, vencimento 31, versão 15, planilha, convite (WhatsApp), registros de acesso, cópia sem fotos | RF-11, RF-15, RF-16, RF-39, RF-41, RF-42 · RN-02, RN-05, RN-10, RN-13, RN-26, RN-44, RN-45 |
+| `revisao.test.js` | 8 | pausa "voltar a cobrar", vários meses, vencimento 31, conversão 15, planilha, convite (WhatsApp), registros de acesso, cópia sem fotos | RF-11, RF-15, RF-16, RF-39, RF-41, RF-42 · RN-02, RN-05, RN-10, RN-13, RN-26, RN-44, RN-45 |
 
 ## 12.4 Cenários positivos e negativos (amostra)
 

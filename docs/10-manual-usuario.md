@@ -259,6 +259,7 @@ Abra o link `.../p/<código>`, leia valores e condições, preencha **nome compl
 | Registrar pagamento recebido por fora | **Usuários → ficha → Pagamento recebido** |
 | Gerar código de recuperação para quem perdeu senha e código | **Usuários → ficha** |
 | Conferir um pagamento no Mercado Pago | **Pagamentos → Conferir** |
+| Ver visitas da página de vendas, vídeos que trazem clientes e uso das telas do app | **Visitas** |
 | Mudar preços, dias de teste, desconto no Pix, parcelas | **Configuração** |
 | Baixar cópia de segurança ou fazer uma agora | **Configuração → Cópias de segurança** |
 

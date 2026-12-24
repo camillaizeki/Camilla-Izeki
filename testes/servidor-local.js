@@ -38,6 +38,30 @@ if (process.env.MP_SIMULADO) {
     return responder({ results: pref ? [{ id: Number(ref) + 9000, external_reference: ref, status: 'approved', currency_id: 'BRL', transaction_amount: pref.items[0].unit_price, installments: 1 }] : [] });
   };
 }
+// GA_SIMULADO=1 mostra a aba Visitas da administração com números inventados.
+if (process.env.GA_SIMULADO) {
+  const { generateKeyPairSync } = await import('node:crypto');
+  env.GA_CREDENCIAL = JSON.stringify({ client_email: 'simulado@local', private_key: generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' }) });
+  const l = (d, ...n) => ({ dimensionValues: d.map((value) => ({ value })), metricValues: n.map((x) => ({ value: String(x) })) });
+  const dia = (i) => new Date(Date.now() - 3 * 3600000 - i * 86400000).toISOString().slice(0, 10).replaceAll('-', '');
+  const linhas = {
+    '': [l(['date_range_0'], 184, 161, 231, 268, 74, 0.58), l(['date_range_1'], 90, 80, 112, 130, 60, 0.5)],
+    date: [42, 61, 18, 35, 0, 48, 27].map((n, i) => l([dia(i)], n - 5, n)).filter((x) => x.metricValues[1].value !== '0'),
+    sessionSourceMedium: [l(['instagram / video'], 140, 120), l(['(direct) / (none)'], 60, 50), l(['l.instagram.com / referral'], 31, 25)],
+    sessionManualAdContent: [l(['video-1-cobranca'], 90, 80), l(['video-2-agenda'], 50, 42), l(['(not set)'], 91, 70)],
+    eventName: [l(['page_view'], 268, 184), l(['scroll'], 97, 80), l(['clique_testar'], 38, 31), l(['clique_ver_planos'], 22, 19), l(['sign_up'], 11, 11), l(['assinatura_paga'], 3, 3)],
+    'sessionManualAdContent,eventName': [l(['video-1-cobranca', 'clique_testar'], 21), l(['video-1-cobranca', 'sign_up'], 7), l(['video-2-agenda', 'clique_testar'], 9)],
+    'sessionSourceMedium,eventName': [l(['instagram / video', 'clique_testar'], 30), l(['instagram / video', 'assinatura_paga'], 3)],
+    city: [l(['Goiania'], 96), l(['Aparecida de Goiania'], 31), l(['(not set)'], 12)],
+    deviceCategory: [l(['mobile'], 171), l(['desktop'], 13)],
+    hour: [l(['12'], 31), l(['20'], 44), l(['21'], 39)],
+  };
+  env.GA_FETCH = async (url, opcoes) => {
+    if (url.includes('/token')) return Response.json({ access_token: 'simulado', expires_in: 3600 });
+    if (url.endsWith(':runRealtimeReport')) return Response.json({ rows: [l([], 4)] });
+    return Response.json({ reports: JSON.parse(opcoes.body).requests.map((r) => ({ rows: linhas[r.dimensions.map((x) => x.name).join(',')] })) });
+  };
+}
 const TIPOS = { html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript', json: 'application/json', webmanifest: 'application/manifest+json', png: 'image/png', svg: 'image/svg+xml' };
 
 http

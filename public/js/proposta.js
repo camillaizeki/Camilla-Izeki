@@ -2,6 +2,7 @@
 // Também serve para salvar em PDF (imprimir), com o registro do aceite.
 import { api, el, icone, reais, montar, formatarWhats } from './comum.js';
 import { cpfValido, formatarCpf } from './proposta-modelo.js';
+import { contarTela } from './uso.js';
 
 const token = location.pathname.split('/').filter(Boolean)[1] || '';
 let d = null; // { proposta, situacao, dono, aceite, cadastro }
@@ -163,6 +164,7 @@ async function carregar() {
 
 try {
   await carregar();
+  contarTela('aluno:proposta');
   desenhar();
 } catch (e) {
   montar(el('h1', {}, 'Proposta não encontrada'), el('p', { class: 'suave' }, e.message));

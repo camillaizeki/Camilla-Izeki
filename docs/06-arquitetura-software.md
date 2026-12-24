@@ -65,6 +65,8 @@ O Renova.AI é um **monólito serverless** em um único **Cloudflare Worker**:
 │   ├── avisos.js          rotina diária (aniversários, limpezas)
 │   ├── backup.js          cópia semanal e restauração
 │   ├── exportar.js        CSV e JSON do personal
+│   ├── analytics.js       leitura do Google Analytics (aba Visitas)
+│   ├── uso.js             contador de uso das telas
 │   └── pagina.js          entrega de página para endereço bonito
 ├── public/                tudo que o navegador baixa
 │   ├── *.html             painel, convite, aluno, proposta, admin, termos, privacidade, página de vendas (index), medicao
@@ -370,6 +372,11 @@ erDiagram
     int aplicado
     text mp_pagamento
   }
+  uso {
+    text dia PK
+    text tela PK
+    int total
+  }
   acessos {
     int id PK
     int personal_id
@@ -456,3 +463,4 @@ Detalhado em [13-seguranca-governanca.md](13-seguranca-governanca.md).
 | DA-11 | Sem lojas de apps (PWA) | Decisão de produto | `instalar.js` |
 | DA-12 | Cópia semanal no KV, sem fotos | Limite de 25 MB do KV | `lib/backup.js` |
 | DA-13 | Google Analytics e Meta Pixel fora do painel; conversão enviada por página vazia em iframe | O painel tem dados de alunos, inclusive de saúde | `public/js/medicao.js`, `public/medicao.html` |
+| DA-14 | Uso do painel e das páginas do aluno medido por contador próprio, só com totais; os números do Google são lidos pelo servidor | O endereço da página do aluno é um código de acesso e não pode ir a terceiros | `lib/uso.js`, `lib/analytics.js` |

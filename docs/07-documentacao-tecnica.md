@@ -17,7 +17,7 @@ Descrição do propósito e do comportamento de cada módulo relevante, com as f
 | `esquecerBanco()` | Só para testes |
 | `FRASES_PADRAO` | Seis frases criadas para cada conta nova |
 
-**Esquema atual (versão 15):**
+**Esquema atual (versão 16):**
 
 | Tabela | Colunas | Observações |
 |---|---|---|
@@ -40,6 +40,7 @@ Descrição do propósito e do comportamento de cada módulo relevante, com as f
 | `admin_sessoes` | token, expira_em | 12 h |
 | `contas_excluidas` | id, personal_id, nome, email, plano, situacao, alunos, criada_em, motivo, detalhe, excluida_em | e-mail mascarado |
 | `acessos` | id, personal_id, evento, ip, agente, em | 6 meses |
+| `uso` | dia, tela, total | contador de aberturas por dia (RN-57); sem dado pessoal |
 | `meta` | chave, valor | `versao`, `config_assinatura`, chaves VAPID, `backups`, `ultimo_backup` |
 
 **Pontos de atenção:** não há chaves estrangeiras; ao criar tabela ligada a aluno ou personal, inclua-a na exclusão do aluno (`DELETE /api/alunos/:id`) e na exclusão da conta (`conta/excluir`). Toda mudança de estrutura deve ser aditiva, com nova entrada em `CONVERSOES` e ajuste do teste de versão em `testes/migracao.test.js`.
@@ -127,6 +128,10 @@ RI-01. `chamarMP()` (fetch com Bearer, idempotência, erros como `ErroMP`), `mon
 
 RN-25; RF-29. `gerarPix({ chave, nome, cidade, centavos, txid })` monta o BR Code estático (campos EMV, CRC16-CCITT). `normalizarChave()` formata celular (+55), CPF/CNPJ, e-mail e chave aleatória. **Atenção:** a chave não é validada contra o banco; chave digitada errada gera Pix que o banco recusa.
 
+### `lib/analytics.js` e `lib/uso.js`
+
+RF-50, RN-57, RI-09. `lerAnalytics(env, dias)` assina um JWT RS256 com a conta de serviço (`GA_CREDENCIAL`), troca por um token de leitura e pede dois lotes de cinco relatórios (`batchRunReports`) e o tempo real. Relatórios ficam 5 minutos na memória; erros viram mensagem (`ErroGA`). `contarUso()` soma uma abertura e `lerUso()` devolve os totais do período.
+
 ## 7.10 `lib/webpush.js` e `lib/avisos.js`
 
 RN-36, RN-44; RF-27, RF-42, RI-03. `webpush.js` implementa VAPID (JWT ES256) e cifra `aes128gcm` com WebCrypto, aceita só endpoints de serviços conhecidos (`enderecoValido`) e guarda as chaves VAPID em `meta` (ou usa `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`). `avisos.js`: `notificarPersonal()` (envia a todos os aparelhos e apaga inscrições 404/410) e `avisosDoDia()` (aniversariantes, um aviso por personal e dia, limpeza de `avisos_enviados` com mais de 60 dias e de `acessos` com mais de 6 meses).
@@ -190,13 +195,14 @@ Funções por área: conta (`telaConta`, `telaCodigo`, `telaTermos`, `telaTravad
 | `public/js/proposta.js` | página pública da proposta, aceite, impressão em PDF |
 | `public/js/proposta-modelo.js` | regras da proposta (compartilhadas com o servidor): modelo, condições, CPF |
 | `public/js/planos.js` | planos, Pix na tela (expira em 30 min), cartão com renovação (Bricks), cancelamento |
-| `public/js/admin.js` | administração em quatro abas |
+| `public/js/admin.js` | administração em cinco abas |
 | `public/js/aniversario.js`, `campo-aniversario.js` | regras e campo de aniversário |
 | `public/js/notificacoes.js` | ativar, desativar, testar Web Push |
 | `public/js/instalar.js` | instalação do PWA no painel e na página de vendas: `instalado()`, `instalarAgora()`, `linkChrome()` |
 | `public/js/suporte.js` | contatos de suporte |
 | `public/js/vendas.js` | página de vendas: preços atuais, ordem das instruções por aparelho, botão fixo, cliques |
-| `public/js/medicao.js` | códigos do Google Analytics e do Meta Pixel, preferências da pessoa e eventos (`medir()`, `registrarConversao()`) |
+| `public/js/medicao.js` | códigos do Google Analytics e do Meta Pixel, botão de desligar (`botaoDeMedicao()`) e eventos (`medir()`, `registrarConversao()`) |
+| `public/js/uso.js` | avisa o servidor que uma tela foi aberta: `contarTela()` |
 | `public/comprovante/leitura.js` | PDF (pdf.js) e OCR (Tesseract), arquivo só na memória, até 10 MB |
 | `public/comprovante/extracao.js` | extração dos dados e identificação do aluno (puro; usado também pelo servidor em `normalizarNome`) |
 | `public/comprovante/leitor-ui.js` | tela do leitor (fila, confirmação, avisos) |

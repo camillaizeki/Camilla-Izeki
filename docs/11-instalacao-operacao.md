@@ -61,6 +61,7 @@ Configure em **Cloudflare → Workers → renova-ai → Settings → Variables a
 | `AI_MODEL` | opcional | modelo preferido do Workers AI |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | opcional | fixar as chaves do Web Push (senão são criadas e guardadas no banco) |
 | `EMAIL_CONTATO` | opcional | contato no JWT VAPID (padrão: e-mail de suporte) |
+| `GA_CREDENCIAL` | para a aba Visitas | JSON inteiro da conta de serviço do Google Cloud, só com acesso de leitor no Google Analytics (§11.12) |
 
 ## 11.5 Serviços externos
 
@@ -150,13 +151,22 @@ A restauração **substitui os dados atuais** de cada tabela pelos da cópia; se
 
 **Google Analytics: ligado** (24/12/2026), propriedade "Renova.AI" na conta Google do Renova.AI, fluxo "Página de vendas", `GA4_ID` em `public/js/medicao.js`. Na métrica otimizada do Google ficam ligadas só **rolagens** (chegou ao fim da página) e **cliques de saída** (links para outros sites); busca no site, formulários, vídeos e downloads ficam desligados. Além delas, entram a visita e as ações da tabela abaixo. Ligar outra coleta exige rever a Política de privacidade (seção 7).
 
-Carrega sem aviso prévio, por legítimo interesse ([13 §13.2](13-seguranca-governanca.md#132-conformidade-com-a-lgpd)); a pessoa desliga em "Preferências de medição" (`#preferencias-medicao`), no pé da página.
+Carrega sem aviso prévio, por legítimo interesse ([13 §13.2](13-seguranca-governanca.md#132-conformidade-com-a-lgpd)); a pessoa desliga na Política de privacidade, seção 12 (`botaoDeMedicao()`).
+
+**Números na administração (aba Visitas).** Para ligar a leitura, uma vez só:
+
+1. No Google Cloud, com a conta Google do Renova.AI, crie um projeto e ative a "Google Analytics Data API".
+2. Crie uma conta de serviço, sem papéis no projeto, e baixe uma chave JSON.
+3. No Google Analytics, em Administrador › Gerenciamento de acesso à propriedade, adicione o e-mail da conta de serviço como **Leitor**.
+4. Na Cloudflare, no Worker `renova-ai`, em Settings › Variables and Secrets, crie o segredo `GA_CREDENCIAL` com o conteúdo inteiro do JSON. Depois, apague o arquivo do computador.
+
+A chave nunca entra no repositório. Para trocar, crie outra, atualize o segredo e apague a antiga no Google Cloud. Localmente, `GA_SIMULADO=1 node testes/servidor-local.js` mostra a aba com números inventados.
 
 **Meta Pixel: desligado.** Serve a anúncios pagos e exige aceite. Para ligar, no mesmo pull request:
 
 1. Preencha `META_PIXEL_ID` em `public/js/medicao.js`. É código público, não segredo.
 2. Crie o aviso com "Recusar" e "Aceitar" para quem chega de anúncio pago; o aceite grava `renova-anuncios` = `sim` (`CHAVE_ANUNCIOS`), sem o qual o Pixel não carrega.
-3. Cite o Meta Pixel na caixa de preferências e em `public/privacidade.html` (seções 7 e 12) e troque a data da versão. O teste `vendas.test.js` falha enquanto isso não for feito.
+3. Cite o Meta Pixel em `public/privacidade.html` (seções 7 e 12) e troque a data da versão. O teste `vendas.test.js` falha enquanto isso não for feito.
 4. Envie a conversão do painel também a quem aceitou o Pixel: hoje `registrarConversao()` exige o cookie `_ga`.
 5. Decida se muda também `VERSAO_TERMOS` em `src/api.js` (todos os personais aceitam de novo) [V].
 

@@ -182,9 +182,6 @@ details[open] summary::after { content: '−'; }
 
 .barra-fixa { position: fixed; inset: auto 0 0; z-index: 6; padding: 10px 16px max(10px, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--linha); }
 .barra-fixa .botao { width: 100%; min-height: 50px; }
-.consentimento { position: fixed; inset: auto 12px max(12px, env(safe-area-inset-bottom)); z-index: 8; max-width: 520px; padding: 18px; border: 2px solid var(--tinta); border-radius: 18px; background: #fff; font-size: 15px; }
-.consentimento div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-.consentimento button { min-height: 46px; border: 2px solid var(--tinta); border-radius: 12px; background: #fff; color: var(--tinta); font: 700 16px var(--titulo); cursor: pointer; }
 
 @media (max-width: 559px) { .acoes .botao, main .faixa > .botao, .instalar-acao .botao, .gratis .botao { width: 100%; } }
 @media (min-width: 640px) {

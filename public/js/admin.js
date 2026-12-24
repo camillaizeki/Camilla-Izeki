@@ -10,6 +10,8 @@ let resumo = null;
 let usuarios = null;
 let pagamentos = null;
 let config = null;
+let visitas = null;
+let diasVisitas = 7;
 let backups = null; // cópias de segurança (aba Configuração)
 let aberto = null; // id do usuário aberto
 let codigo = null; // { nome, email, codigo } recém-gerado
@@ -61,6 +63,10 @@ async function carregarAba(nome = aba) {
   if (nome === 'resumo') resumo = await api('admin/resumo');
   if (nome === 'usuarios') usuarios = (await api('admin/usuarios')).usuarios;
   if (nome === 'pagamentos' || (nome === 'usuarios' && aberto)) pagamentos = (await api('admin/pagamentos' + (incluirNaoConcluidos ? '?todos=1' : ''))).pagamentos;
+  if (nome === 'visitas') {
+    const v = await api('admin/visitas?dias=' + diasVisitas);
+    if (v.dias === diasVisitas) visitas = v; // a pessoa pode ter trocado o período enquanto carregava
+  }
   if (nome === 'config') [config, backups] = await Promise.all([api('admin/config'), api('admin/backups')]);
 }
 
@@ -274,6 +280,108 @@ function cartaoBackups() {
     }, 'Fazer uma cópia agora'),
     el('p', { class: 'pequeno suave' }, 'Para restaurar uma cópia, siga o passo a passo do README do projeto (scripts/restaurar-backup.mjs).')
   );
+}
+
+// ---------- Visitas ----------
+
+const PERIODOS = [[1, 'Hoje'], [7, '7 dias'], [28, '28 dias'], [90, '90 dias']];
+const ACOES = {
+  page_view: 'Abriu a página', session_start: 'Começou uma visita', first_visit: 'Primeira visita', user_engagement: 'Ficou lendo a página', scroll: 'Rolou até o fim', click: 'Saiu por um link',
+  clique_testar: 'Tocou em Testar grátis', clique_ver_planos: 'Tocou em Ver planos', clique_assinar: 'Tocou em Assinar', clique_instalar: 'Tocou em Instalar', clique_contato: 'Tocou em Contato',
+  sign_up: 'Criou a conta', assinatura_paga: 'Pagou a assinatura',
+};
+const APARELHOS = { mobile: 'Celular', desktop: 'Computador', tablet: 'Tablet', 'smart tv': 'TV' };
+const nomeOrigem = (n) => (!n || n === '(direct) / (none)' ? 'Direto ou não identificada' : n);
+const inteiro = (n) => Number(n || 0).toLocaleString('pt-BR');
+const duracao = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`);
+
+function tabelaVisitas(titulo, colunas, linhas, vazio, nota) {
+  return el('div', { class: 'cartao' },
+    el('h3', {}, titulo),
+    linhas.length
+      ? el('div', { class: 'tabela-rolagem' }, el('table', { class: 'tabela justa' },
+        el('thead', {}, el('tr', {}, colunas.map((c, i) => el('th', { class: i ? 'num' : null }, c)))),
+        el('tbody', {}, linhas.map((l) => el('tr', {}, l.map((v, i) => el('td', { class: i ? 'num' : null }, i ? inteiro(v) : v)))))))
+      : el('p', { class: 'suave' }, vazio),
+    nota && el('p', { class: 'pequeno suave' }, nota)
+  );
+}
+
+function graficoVisitas(serie) {
+  const maior = Math.max(1, ...serie.map((s) => s.valor));
+  return el('div', { class: 'grafico', role: 'img', 'aria-label': serie.map((s) => `${s.nome}: ${s.valor}`).join(', ') },
+    serie.map((s) => el('div', { class: 'coluna-barra', title: `${s.nome}: ${inteiro(s.valor)}` },
+      el('span', {}, s.valor ? inteiro(s.valor) : ''),
+      el('div', { style: `height: ${Math.round((s.valor / maior) * 100)}%` }),
+      el('span', {}, s.rotulo))));
+}
+
+// Até 14 dias, uma barra por dia; acima disso, uma por semana. Dias sem visita entram com zero.
+function serieDeVisitas(g) {
+  const porDia = new Map(g.porDia.map((x) => [x.dia, x.visitas]));
+  const fim = Date.parse(dataCampo(new Date().toISOString()) + 'T12:00:00Z');
+  const dias = Array.from({ length: g.dias }, (_, i) => new Date(fim - (g.dias - 1 - i) * 86400000).toISOString().slice(0, 10));
+  const curto = (d) => d.slice(8, 10) + '/' + d.slice(5, 7);
+  if (g.dias <= 14) return dias.map((d) => ({ nome: curto(d), rotulo: curto(d), valor: porDia.get(d) || 0 }));
+  const semanas = [];
+  for (let i = dias.length; i > 0; i -= 7) {
+    const s = dias.slice(Math.max(0, i - 7), i);
+    semanas.unshift({ nome: `${curto(s[0])} a ${curto(s.at(-1))}`, rotulo: curto(s[0]), valor: s.reduce((n, d) => n + (porDia.get(d) || 0), 0) });
+  }
+  return semanas;
+}
+
+function blocoAnalytics(g) {
+  if (!g.configurado) {
+    return el('div', { class: 'aviso' }, 'Falta ligar a leitura do Google Analytics. Enquanto isso, as visitas continuam sendo registradas no Google e aparecem aqui assim que a leitura for ligada (segredo GA_CREDENCIAL na Cloudflare).');
+  }
+  if (g.erro) return el('div', { class: 'aviso', role: 'alert' }, g.erro);
+  const t = g.totais;
+  const antes = g.anterior;
+  const acao = (nome) => g.acoes.find((a) => a.nome === nome)?.total || 0;
+  const comparar = (agora, antigo) => `${antigo === agora ? 'Igual ao' : agora > antigo ? 'Acima do' : 'Abaixo do'} período anterior (${inteiro(antigo)})`;
+  const doFunil = (l, nome) => [nome, l.visitas, l.testar, l.contas, l.assinaturas];
+  return [
+    el('div', { class: 'cartao escuro' },
+      el('p', { class: 'suave' }, 'Visitas à página de vendas'),
+      el('p', { class: 'grande' }, inteiro(t.visitas)),
+      el('p', { class: 'pequeno suave' }, `${comparar(t.visitas, antes.visitas)}. Pessoas na página nos últimos 30 minutos: ${inteiro(g.agora)}.`)
+    ),
+    el('div', { class: 'grade-numeros' },
+      numero('Visitantes', inteiro(t.visitantes), null, comparar(t.visitantes, antes.visitantes)),
+      numero('Visitantes novos', inteiro(t.novos)),
+      numero('Tocaram em Testar grátis', inteiro(acao('clique_testar'))),
+      numero('Contas criadas', inteiro(acao('sign_up'))),
+      numero('Assinaturas pagas', inteiro(acao('assinatura_paga'))),
+      numero('Páginas abertas', inteiro(t.telas)),
+      numero('Tempo médio da visita', duracao(t.segundos)),
+      numero('Visitas com interesse', t.engajamento + '%', null, 'Ficaram mais de 10 segundos ou fizeram alguma ação importante')
+    ),
+    g.dias > 1 && el('div', { class: 'cartao' }, el('h3', {}, g.dias <= 14 ? 'Visitas por dia' : 'Visitas por semana'), graficoVisitas(serieDeVisitas(g))),
+    tabelaVisitas('Por vídeo', ['Vídeo', 'Visitas', 'Testar', 'Contas', 'Pagaram'], g.videos.map((v) => doFunil(v, v.nome)), 'Nenhuma visita veio de um link com o nome do vídeo.', 'O nome vem do final do link de cada vídeo (utm_content).'),
+    tabelaVisitas('De onde vieram', ['Origem', 'Visitas', 'Testar', 'Contas', 'Pagaram'], g.origens.map((o) => doFunil(o, nomeOrigem(o.nome))), 'Nenhuma visita no período.'),
+    tabelaVisitas('O que fizeram na página', ['Ação', 'Vezes', 'Pessoas'], g.acoes.map((a) => [ACOES[a.nome] || a.nome, a.total, a.pessoas]), 'Nenhuma ação no período.'),
+    tabelaVisitas('Cidades', ['Cidade', 'Visitantes'], g.cidades.map((c) => [c.nome || 'Não identificada', c.total]), 'Nenhuma visita no período.'),
+    tabelaVisitas('Aparelhos', ['Aparelho', 'Visitantes'], g.aparelhos.map((c) => [APARELHOS[c.nome] || c.nome || 'Não identificado', c.total]), 'Nenhuma visita no período.'),
+    g.horas.length > 0 && tabelaVisitas('Horários com mais visitas', ['Horário', 'Visitas'], [...g.horas].sort((a, b) => b.visitas - a.visitas).slice(0, 5).map((h) => [`${h.hora}h`, h.visitas]), ''),
+    el('p', { class: 'pequeno suave' }, `Google Analytics, lido em ${dataHoraBR(g.em)}. O Google pode levar de 24 a 48 horas para fechar os números de um dia. Quem desliga a medição ou usa bloqueador não é contado.`),
+  ];
+}
+
+function abaVisitas() {
+  return [
+    el('div', { class: 'filtros' }, PERIODOS.map(([dias, rotulo]) =>
+      el('button', { class: 'filtro', 'aria-pressed': String(diasVisitas === dias), onclick: () => { diasVisitas = dias; visitas = null; desenhar(); agir(async () => {}); } }, rotulo))),
+    ...(visitas
+      ? [
+        el('h2', {}, 'Página de vendas'),
+        blocoAnalytics(visitas.analytics),
+        el('h2', {}, 'Uso do app'),
+        tabelaVisitas('Painel dos personais', ['Aba', 'Aberturas'], visitas.uso.painel.map((x) => [x.nome, x.total]), ''),
+        tabelaVisitas('Páginas dos alunos', ['Página', 'Aberturas'], visitas.uso.alunos.map((x) => [x.nome, x.total]), '', 'Contador do próprio Renova.AI: só a quantidade de aberturas, sem registrar quem abriu.'),
+      ]
+      : [el('p', { class: 'suave' }, 'Carregando…')]),
+  ];
 }
 
 // ---------- Usuários ----------
@@ -547,8 +655,8 @@ function desenhar() {
   document.body.classList.add('admin');
   if (entrou === null) return montar(el('p', { class: 'suave' }, 'Carregando…'));
   if (!entrou) return montar(telaEntrar());
-  const abas = [['resumo', 'Resumo'], ['usuarios', 'Usuários'], ['pagamentos', 'Pagamentos'], ['config', 'Configuração']];
-  const conteudo = { resumo: abaResumo, usuarios: abaUsuarios, pagamentos: abaPagamentos, config: abaConfig }[aba];
+  const abas = [['resumo', 'Resumo'], ['usuarios', 'Usuários'], ['pagamentos', 'Pagamentos'], ['visitas', 'Visitas'], ['config', 'Configuração']];
+  const conteudo = { resumo: abaResumo, usuarios: abaUsuarios, pagamentos: abaPagamentos, visitas: abaVisitas, config: abaConfig }[aba];
   montar(
     el('header', { class: 'admin-topo' },
       el('div', { class: 'cabeca' },

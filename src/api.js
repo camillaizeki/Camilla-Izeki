@@ -27,6 +27,8 @@ import { validarModelo, lerModelo, faltaNoModelo, montarProposta, planoDestacado
 import { validarNascimento } from '../public/js/aniversario.js';
 import { chavesVapid, enderecoValido } from '../lib/webpush.js';
 import { notificarPersonal } from '../lib/avisos.js';
+import { lerAnalytics, PERIODOS } from '../lib/analytics.js';
+import { contarUso, lerUso } from '../lib/uso.js';
 import { faltantes, ajustesDePausa, filtroDoAluno, resumoDoMes, situacaoMensalidade, vencimentoDe, rotuloMes, serieMensal, posicaoAtual, mesesFuturos, projecaoDoMes } from '../lib/mensalidades.js';
 
 const RESERVADOS = ['api', 'painel', 'aluno', 'convite', 'admin', 'renova', 'renovaai', 'privacidade', 'termos', 'proposta', 'c', 'a', 'p'];
@@ -720,6 +722,14 @@ async function rotear(request, env, partes) {
   if (a === 'planos' && !b && metodo === 'GET') {
     const config = await configDoApp(db);
     return json({ diasTeste: config.diasTeste, planos: tabelaPlanos(config) });
+  }
+
+  // Contador de uso: soma uma abertura da tela, sem registrar quem abriu. O painel só conta com a sessão aberta.
+  if (a === 'uso' && !b && metodo === 'POST') {
+    const tela = String((await corpo(request)).tela || '');
+    if (tela.startsWith('painel:')) await personalLogado(request, db, { livre: true });
+    if (!(await contarUso(db, tela, dataISO(hojeBR())))) throw new Falha('Tela desconhecida.');
+    return json({ ok: true });
   }
 
   if (a === 'admin') return rotasAdmin(request, env, db, partes.slice(1));
@@ -2251,6 +2261,15 @@ async function rotasAdmin(request, env, db, [b, c, d4]) {
       },
       backup: { configurado: !!env.BACKUPS, ultimo: await ultimoBackup(db) },
     });
+  }
+
+  // Aba Visitas: Google Analytics da página de vendas e contador de uso das telas.
+  if (b === 'visitas' && !c && metodo === 'GET') {
+    const pedido = Number(new URL(request.url).searchParams.get('dias'));
+    const dias = PERIODOS.includes(pedido) ? pedido : 7;
+    const desde = new Date(Date.parse(dataISO(hojeBR()) + 'T12:00:00Z') - (dias - 1) * DIA_MS).toISOString().slice(0, 10);
+    const [analytics, uso] = await Promise.all([lerAnalytics(env, dias), lerUso(db, desde)]);
+    return json({ dias, analytics, uso });
   }
 
   // Cópias de segurança: lista, cópia na hora e download (JSON; o README explica como restaurar).

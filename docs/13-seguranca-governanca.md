@@ -41,6 +41,7 @@ Este documento não contém senhas, tokens, chaves ou dados pessoais.
 | Minimização (só dia/mês do aniversário; comprovante não guardado; IA sem dados sensíveis) | Implementado | RN-36, RN-47, [09](09-inteligencia-artificial.md) |
 | Medição de audiência (Google Analytics) por legítimo interesse, com oposição | Implementado; avaliação abaixo da tabela | RN-54; `public/js/medicao.js`; `privacidade.html` seção 12 |
 | Consentimento para publicidade (Meta Pixel) | Desligado; exige aviso com aceite antes de ligar ([11 §11.12](11-instalacao-operacao.md#1112-ligar-o-google-analytics-e-o-meta-pixel)) | RN-54; `public/js/medicao.js` |
+| Uso das telas do painel e do aluno | Implementado sem dado pessoal: só totais por tela e dia | RN-57; `lib/uso.js` |
 | Registro de incidentes | Compromisso no texto; sem processo técnico [V] | termos e política |
 
 **Avaliação do legítimo interesse na medição (24/12/2026)**, decisão do negócio, a validar com assessoria jurídica [V]:
@@ -48,12 +49,12 @@ Este documento não contém senhas, tokens, chaves ou dados pessoais.
 - **Finalidade:** saber quais vídeos e páginas trazem visitas e cadastros. Sem publicidade, perfil ou identificação.
 - **Necessidade:** só a página de vendas; sinais e personalização de anúncios desligados; formulários, vídeos, busca e downloads não coletados.
 - **Equilíbrio:** nenhum dado de aluno ou de saúde; painel e páginas dos alunos fora; o cookie e o IP são tratados pelo Google como fornecedor.
-- **Salvaguardas:** política com finalidade, base legal e link do Google; botão permanente para desligar, que apaga os cookies.
+- **Salvaguardas:** política com finalidade, base legal e link do Google; botão para desligar na própria política (seção 12), que apaga os cookies. O botão saiu do rodapé em 24/12/2026, por decisão do negócio; o guia da ANPD recomenda um mecanismo direto e fácil, então vale rever se houver questionamento [V].
 - **Referência:** guia "Cookies e proteção de dados pessoais", da ANPD (out/2022). Mudar a finalidade exige refazer a avaliação.
 
 ## 13.3 Gerenciamento de credenciais
 
-- Segredos (`ADMIN_KEY`, `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET`, `VAPID_*` opcionais) ficam nas variáveis/segredos do Worker; `keep_vars: true` evita que a publicação os apague.
+- Segredos (`ADMIN_KEY`, `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET`, `VAPID_*` e `GA_CREDENCIAL` opcionais) ficam nas variáveis/segredos do Worker; `keep_vars: true` evita que a publicação os apague.
 - Nenhum segredo no repositório (verificado: só nomes de variáveis aparecem no código e no README).
 - **Ponto de atenção:** se `VAPID_PRIVATE_KEY` não for definida, a chave privada do Web Push fica na tabela `meta` — e, portanto, nas **cópias de segurança** baixadas pela administração. Proteja os arquivos de cópia como dados sensíveis.
 - `ADMIN_KEY` precisa ter 20+ caracteres; a comparação usa SHA-256 e tempo constante.
@@ -105,6 +106,7 @@ Este documento não contém senhas, tokens, chaves ou dados pessoais.
 | S-07 | Bibliotecas de terceiros carregadas por URL (jsDelivr, SDK MP, Google Fonts) sem verificação de integridade | Baixa | Versões fixas já usadas; considerar SRI onde possível |
 | S-08 | Links do aluno e da proposta não expiram | Baixa | Aceitável pelo desenho (sem login); permitir gerar novo link [V] |
 | S-09 | Foto do personal pública por link previsível (slug) | Baixa | Por desenho (usada na arte do aluno) |
+| S-10 | Contador de uso das páginas do aluno é público: alguém pode inflar os totais | Baixa | Aceitável: só estatística interna, sem dado pessoal |
 
 ## 13.8 Gestão de dependências
 

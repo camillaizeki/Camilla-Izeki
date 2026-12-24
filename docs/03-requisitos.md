@@ -88,7 +88,8 @@ Requisitos **recuperados do código** (engenharia reversa): não havia documento
 | RF-42 | O sistema guarda registros de acesso por 6 meses | Marco Civil | Eventos de RN-44; limpeza diária | RN-44 | `registrarAcesso()` · `revisao.test.js` | Implementado |
 | RF-43 | O painel funciona como app instalável e recebe comprovantes compartilhados (Android) | Uso no celular | Manifest, service worker e `share_target`; botão de instalar sempre visível até instalar | RN-56 | `manifest.webmanifest`, `sw.js` | Implementado |
 | RF-48 | O visitante conhece o produto na página inicial e chega ao cadastro ou ao plano escolhido em um toque | Converter visitas das redes em testes e assinaturas | Botões abrem o cadastro; plano escolhido chega selecionado; preços iguais aos do app | RN-55 | `public/index.html`, `GET /api/planos` · `vendas.test.js` | Implementado |
-| RF-49 | O negócio mede visitas e conversões com Google Analytics e Meta Pixel | Saber quais vídeos trazem clientes | Google Analytics só para audiência, com opção de desligar; Meta Pixel só com aceite; nenhum código de terceiros no painel | RN-54 | `public/js/medicao.js` · `vendas.test.js` (política) | Google Analytics ligado; Meta Pixel desligado até ter o código [V] |
+| RF-49 | O negócio mede visitas e conversões com Google Analytics e Meta Pixel | Saber quais vídeos trazem clientes | Google Analytics só para audiência, com opção de desligar na Política de privacidade; Meta Pixel só com aceite; nenhum código de terceiros no painel | RN-54 | `public/js/medicao.js` · `vendas.test.js` (política) | Google Analytics ligado; Meta Pixel desligado até ter o código [V] |
+| RF-50 | A administração vê as visitas da página de vendas e o uso das telas do app sem sair do `/admin` | Decidir vídeos e melhorias com números | Aba Visitas com os dados do Google Analytics por período e o contador próprio; falha do Google vira mensagem e não derruba a aba | RN-57 | `lerAnalytics()`, `lerUso()` · `visitas.test.js` | Implementado; leitura do Google depende de `GA_CREDENCIAL` [V] |
 
 ## 3.2 Requisitos não funcionais
 
@@ -124,6 +125,7 @@ Requisitos **recuperados do código** (engenharia reversa): não havia documento
 | RI-06 | Pix (padrão BR Code do Banco Central) | Código copia e cola estático com CRC16 | `lib/pix.js` | Implementado |
 | RI-07 | Google Fonts | Fontes Inter e Space Grotesk | `public/*.html` | Implementado |
 | RI-08 | Cloudflare D1, KV, Cron, Assets | Banco, cópias, agendamentos e arquivos estáticos | `wrangler.jsonc` | Implementado |
+| RI-09 | Google Analytics Data API | Leitura dos relatórios da página de vendas | `lib/analytics.js` | Implementado; ligado pelo segredo `GA_CREDENCIAL` |
 
 ## 3.4 Requisitos implícitos, parciais e lacunas
 
