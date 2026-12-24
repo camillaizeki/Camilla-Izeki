@@ -148,14 +148,17 @@ A restauração **substitui os dados atuais** de cada tabela pelos da cópia; se
 
 ## 11.12 Ligar o Google Analytics e o Meta Pixel
 
-A medição vem pronta e **desligada**. Para ligar, no mesmo pull request:
+**Google Analytics: ligado** (24/12/2026), propriedade "Renova.AI" na conta Google do Renova.AI, fluxo "Página de vendas", `GA4_ID` em `public/js/medicao.js`. Na métrica otimizada do Google ficam ligadas só **rolagens** (chegou ao fim da página) e **cliques de saída** (links para outros sites); busca no site, formulários, vídeos e downloads ficam desligados. Além delas, entram a visita e as ações da tabela abaixo. Ligar outra coleta exige rever a Política de privacidade (seção 7).
 
-1. Preencha `GA4_ID` e/ou `META_PIXEL_ID` em `public/js/medicao.js`. São códigos públicos, não segredos.
-2. Atualize `public/privacidade.html`. O teste `vendas.test.js` falha enquanto isso não for feito.
-   - **Seção 7**, linha nova na tabela: *Google Analytics e Meta Pixel | Medir visitas e cadastros vindos da página de apresentação, só se a pessoa aceitar; recebem dados técnicos (IP, navegador, página) e a ação feita, nunca dados de alunos.*
-   - **Seção 12**, no lugar da última frase: *Na página de apresentação, usamos Google Analytics e Meta Pixel, que gravam cookies, somente se você aceitar. Você pode mudar de ideia em "Preferências de medição", no pé da página. Essas ferramentas não são carregadas no painel nem nas páginas dos alunos; se você aceitou, só registramos que a conta foi criada ou a assinatura paga.*
-   - Troque a data da versão no topo. Decida se muda também `VERSAO_TERMOS` em `src/api.js` (todos os personais aceitam de novo) [V].
-3. Depois de publicar, aceite o aviso na página e confira os eventos no DebugView do Google e na ferramenta de teste de eventos da Meta.
+**Meta Pixel: desligado.** Para ligar, no mesmo pull request:
+
+1. Preencha `META_PIXEL_ID` em `public/js/medicao.js`. É código público, não segredo.
+2. Cite o Meta Pixel no aviso `#consentimento` de `public/index.html` e em `public/privacidade.html` (seções 7 e 12, junto do Google Analytics) e troque a data da versão no topo. O teste `vendas.test.js` falha enquanto isso não for feito.
+3. Quem já aceitou só o Google Analytics precisa ser perguntado de novo: troque o nome da `CHAVE` em `medicao.js`.
+4. Decida se muda também `VERSAO_TERMOS` em `src/api.js` (todos os personais aceitam de novo) [V].
+5. Depois de publicar, aceite o aviso na página e confira os eventos no relatório "Tempo real" do Google e na ferramenta de teste de eventos da Meta.
+
+Ao ligar o Google Analytics, `VERSAO_TERMOS` não mudou: a medição pede aceite próprio a cada pessoa.
 
 | Ação | Google Analytics | Meta Pixel |
 |---|---|---|

@@ -39,7 +39,7 @@ Este documento não contém senhas, tokens, chaves ou dados pessoais.
 | Retenção definida (incl. cópias e registros de acesso) | Implementado no texto; exclusão após 90 dias **não automatizada** (decisão) | `privacidade.html` seção 9 |
 | Encarregado (DPO) e canal | Implementado | política de privacidade |
 | Minimização (só dia/mês do aniversário; comprovante não guardado; IA sem dados sensíveis) | Implementado | RN-36, RN-47, [09](09-inteligencia-artificial.md) |
-| Consentimento para medição e publicidade (Google Analytics, Meta Pixel) | Implementado e desligado; ao ligar, atualizar a política ([11 §11.12](11-instalacao-operacao.md#1112-ligar-o-google-analytics-e-o-meta-pixel)) | RN-54; `public/js/medicao.js` |
+| Consentimento para medição e publicidade (Google Analytics, Meta Pixel) | Google Analytics ligado, com a política atualizada; Meta Pixel desligado: ao ligar, atualizar aviso e política ([11 §11.12](11-instalacao-operacao.md#1112-ligar-o-google-analytics-e-o-meta-pixel)) | RN-54; `public/js/medicao.js` |
 | Registro de incidentes | Compromisso no texto; sem processo técnico [V] | termos e política |
 
 ## 13.3 Gerenciamento de credenciais
