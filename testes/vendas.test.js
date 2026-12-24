@@ -50,10 +50,17 @@ test('só dá para ligar a medição com a Política de privacidade atualizada',
   if (GA4_ID) assert.match(politica, /Google Analytics/);
   if (META_PIXEL_ID) assert.match(politica, /Meta Pixel/);
   if (GA4_ID || META_PIXEL_ID) assert.doesNotMatch(politica, /nem ferramentas de rastreamento/);
-  // O aviso da página e a política citam só o que está ligado.
-  const aviso = pagina.match(/id="consentimento"[\s\S]*?<\/section>/)[0];
+  // A caixa de preferências e a política citam só o que está ligado.
+  const caixa = pagina.match(/<section[^>]*id="preferencias-medicao"[\s\S]*?<\/section>/)[0];
   for (const [id, nome] of [[GA4_ID, 'Google Analytics'], [META_PIXEL_ID, 'Meta Pixel']]) {
-    assert.equal(aviso.includes(nome), !!id, `aviso: ${nome}`);
+    assert.equal(caixa.includes(nome), !!id, `preferências: ${nome}`);
     assert.equal(politica.includes(nome), !!id, `política: ${nome}`);
+  }
+  // Sem aceite prévio: a política informa a base legal e a página oferece como desligar.
+  if (GA4_ID) {
+    assert.match(politica, /legítimo interesse/);
+    assert.match(politica, /Preferências de medição/);
+    assert.match(caixa, /data-resposta="nao"/);
+    assert.match(caixa, /^<section[^>]* hidden>/);
   }
 });

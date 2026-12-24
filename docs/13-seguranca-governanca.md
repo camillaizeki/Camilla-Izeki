@@ -39,8 +39,17 @@ Este documento não contém senhas, tokens, chaves ou dados pessoais.
 | Retenção definida (incl. cópias e registros de acesso) | Implementado no texto; exclusão após 90 dias **não automatizada** (decisão) | `privacidade.html` seção 9 |
 | Encarregado (DPO) e canal | Implementado | política de privacidade |
 | Minimização (só dia/mês do aniversário; comprovante não guardado; IA sem dados sensíveis) | Implementado | RN-36, RN-47, [09](09-inteligencia-artificial.md) |
-| Consentimento para medição e publicidade (Google Analytics, Meta Pixel) | Google Analytics ligado, com a política atualizada; Meta Pixel desligado: ao ligar, atualizar aviso e política ([11 §11.12](11-instalacao-operacao.md#1112-ligar-o-google-analytics-e-o-meta-pixel)) | RN-54; `public/js/medicao.js` |
+| Medição de audiência (Google Analytics) por legítimo interesse, com oposição | Implementado; avaliação abaixo da tabela | RN-54; `public/js/medicao.js`; `privacidade.html` seção 12 |
+| Consentimento para publicidade (Meta Pixel) | Desligado; exige aviso com aceite antes de ligar ([11 §11.12](11-instalacao-operacao.md#1112-ligar-o-google-analytics-e-o-meta-pixel)) | RN-54; `public/js/medicao.js` |
 | Registro de incidentes | Compromisso no texto; sem processo técnico [V] | termos e política |
+
+**Avaliação do legítimo interesse na medição (24/12/2026)**, decisão do negócio, a validar com assessoria jurídica [V]:
+
+- **Finalidade:** saber quais vídeos e páginas trazem visitas e cadastros. Sem publicidade, perfil ou identificação.
+- **Necessidade:** só a página de vendas; sinais e personalização de anúncios desligados; formulários, vídeos, busca e downloads não coletados.
+- **Equilíbrio:** nenhum dado de aluno ou de saúde; painel e páginas dos alunos fora; o cookie e o IP são tratados pelo Google como fornecedor.
+- **Salvaguardas:** política com finalidade, base legal e link do Google; botão permanente para desligar, que apaga os cookies.
+- **Referência:** guia "Cookies e proteção de dados pessoais", da ANPD (out/2022). Mudar a finalidade exige refazer a avaliação.
 
 ## 13.3 Gerenciamento de credenciais
 

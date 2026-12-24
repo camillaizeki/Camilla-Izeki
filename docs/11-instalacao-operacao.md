@@ -150,15 +150,17 @@ A restauração **substitui os dados atuais** de cada tabela pelos da cópia; se
 
 **Google Analytics: ligado** (24/12/2026), propriedade "Renova.AI" na conta Google do Renova.AI, fluxo "Página de vendas", `GA4_ID` em `public/js/medicao.js`. Na métrica otimizada do Google ficam ligadas só **rolagens** (chegou ao fim da página) e **cliques de saída** (links para outros sites); busca no site, formulários, vídeos e downloads ficam desligados. Além delas, entram a visita e as ações da tabela abaixo. Ligar outra coleta exige rever a Política de privacidade (seção 7).
 
-**Meta Pixel: desligado.** Para ligar, no mesmo pull request:
+Carrega sem aviso prévio, por legítimo interesse ([13 §13.2](13-seguranca-governanca.md#132-conformidade-com-a-lgpd)); a pessoa desliga em "Preferências de medição" (`#preferencias-medicao`), no pé da página.
+
+**Meta Pixel: desligado.** Serve a anúncios pagos e exige aceite. Para ligar, no mesmo pull request:
 
 1. Preencha `META_PIXEL_ID` em `public/js/medicao.js`. É código público, não segredo.
-2. Cite o Meta Pixel no aviso `#consentimento` de `public/index.html` e em `public/privacidade.html` (seções 7 e 12, junto do Google Analytics) e troque a data da versão no topo. O teste `vendas.test.js` falha enquanto isso não for feito.
-3. Quem já aceitou só o Google Analytics precisa ser perguntado de novo: troque o nome da `CHAVE` em `medicao.js`.
-4. Decida se muda também `VERSAO_TERMOS` em `src/api.js` (todos os personais aceitam de novo) [V].
-5. Depois de publicar, aceite o aviso na página e confira os eventos no relatório "Tempo real" do Google e na ferramenta de teste de eventos da Meta.
+2. Crie o aviso com "Recusar" e "Aceitar" para quem chega de anúncio pago; o aceite grava `renova-anuncios` = `sim` (`CHAVE_ANUNCIOS`), sem o qual o Pixel não carrega.
+3. Cite o Meta Pixel na caixa de preferências e em `public/privacidade.html` (seções 7 e 12) e troque a data da versão. O teste `vendas.test.js` falha enquanto isso não for feito.
+4. Envie a conversão do painel também a quem aceitou o Pixel: hoje `registrarConversao()` exige o cookie `_ga`.
+5. Decida se muda também `VERSAO_TERMOS` em `src/api.js` (todos os personais aceitam de novo) [V].
 
-Ao ligar o Google Analytics, `VERSAO_TERMOS` não mudou: a medição pede aceite próprio a cada pessoa.
+Conferência depois de publicar: abra a página e veja a visita no relatório "Tempo real" do Google. `VERSAO_TERMOS` não mudou com o Google Analytics: a medição alcança só quem visita a página de vendas.
 
 | Ação | Google Analytics | Meta Pixel |
 |---|---|---|

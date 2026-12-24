@@ -196,7 +196,7 @@ Funções por área: conta (`telaConta`, `telaCodigo`, `telaTermos`, `telaTravad
 | `public/js/instalar.js` | instalação do PWA no painel e na página de vendas: `instalado()`, `instalarAgora()`, `linkChrome()` |
 | `public/js/suporte.js` | contatos de suporte |
 | `public/js/vendas.js` | página de vendas: preços atuais, ordem das instruções por aparelho, botão fixo, cliques |
-| `public/js/medicao.js` | códigos do Google Analytics e do Meta Pixel, aceite e eventos (`medir()`, `registrarConversao()`) |
+| `public/js/medicao.js` | códigos do Google Analytics e do Meta Pixel, preferências da pessoa e eventos (`medir()`, `registrarConversao()`) |
 | `public/comprovante/leitura.js` | PDF (pdf.js) e OCR (Tesseract), arquivo só na memória, até 10 MB |
 | `public/comprovante/extracao.js` | extração dos dados e identificação do aluno (puro; usado também pelo servidor em `normalizarNome`) |
 | `public/comprovante/leitor-ui.js` | tela do leitor (fila, confirmação, avisos) |
