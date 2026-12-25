@@ -605,8 +605,10 @@ async function rotear(request, env, partes) {
       throw new Falha('O link pode ter letras, números e hífen, com 3 a 30 caracteres.');
     }
     if (d.aceiteTermos !== true) throw new Falha('Para criar a conta, aceite os Termos de uso e a Política de privacidade.');
-    const existe = await db.prepare('SELECT email, slug FROM personais WHERE email = ? OR slug = ?').bind(email, slug).first();
-    if (existe) throw new Falha(existe.email === email ? 'Já existe uma conta com esse e-mail.' : 'Esse link já está em uso. Escolha outro.');
+    const existe = await db.prepare('SELECT email, slug FROM personais WHERE email = ? OR slug = ? ORDER BY email = ? DESC').bind(email, slug, email).first();
+    // contaExiste: o painel troca o cadastro pela tela de entrar.
+    if (existe?.email === email) throw new Falha('Já existe uma conta com esse e-mail.', 400, { contaExiste: true });
+    if (existe) throw new Falha('Esse link já está em uso. Escolha outro.');
     const sal = aleatorio(16);
     const hash = await hashSenha(senha, sal);
     const criacao = new Date();

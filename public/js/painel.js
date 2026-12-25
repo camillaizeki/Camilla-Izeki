@@ -21,6 +21,8 @@ let modalidadeVista = 'todas'; // filtro da lista de alunos: todas, presencial o
 let desfazer = null; // último pagamento marcado, para poder desfazer
 let erro = '';
 let modoConta = 'entrar';
+let contaDigitada = {}; // o que a pessoa já preencheu ao entrar ou criar a conta (menos a senha)
+let contaExistente = false; // tentou criar conta com um e-mail já cadastrado
 let planoPedido = false; // veio da página de vendas para assinar: os planos abrem antes do primeiro acesso
 let sugestoes = [];
 let codigoNovo = ''; // código de recuperação recém-gerado, mostrado uma vez
@@ -287,6 +289,8 @@ function telaConta() {
     evento.preventDefault();
     const f = evento.target;
     erro = '';
+    contaExistente = false;
+    contaDigitada = { email: f.email.value, ...(criando && { nome: f.nome.value, slug: f.slug.value, aceite: f.aceite.checked }) };
     try {
       if (criando) {
         const r = await api('conta/criar', 'POST', { nome: f.nome.value, email: f.email.value, senha: f.senha.value, slug: f.slug.value, aceiteTermos: f.aceite.checked });
@@ -300,15 +304,25 @@ function telaConta() {
         await api('conta/entrar', 'POST', { email: f.email.value, senha: f.senha.value });
       }
       modoConta = 'entrar';
+      contaDigitada = {};
       await carregar();
     } catch (e) {
-      erro = e.message;
+      if (criando && e.dados?.contaExiste) {
+        modoConta = 'entrar';
+        contaExistente = true;
+      } else erro = e.message;
     }
     desenhar();
+    if (contaExistente) {
+      scrollTo(0, 0);
+      document.getElementById('senha')?.focus({ preventScroll: true });
+    }
   };
   const mudar = (modo) => () => {
+    contaDigitada = { ...contaDigitada, email: document.getElementById('email')?.value || '' };
     modoConta = modo;
     erro = '';
+    contaExistente = false;
     desenhar();
   };
 
@@ -317,18 +331,19 @@ function telaConta() {
   const previa = el('strong', { class: 'link-previa' });
   const slug = el('input', {
     id: 'slug', name: 'slug', type: 'text', required: true, minlength: '3', maxlength: '30',
-    autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', placeholder: 'seunome',
+    autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', placeholder: 'seunome', value: contaDigitada.slug || '',
     'aria-describedby': 'slug-ajuda',
   });
   const atualizarPrevia = () => { previa.textContent = slug.value || 'seunome'; };
   const nome = el('input', {
-    id: 'nome', name: 'nome', type: 'text', required: true, autocomplete: 'name',
+    id: 'nome', name: 'nome', type: 'text', required: true, autocomplete: 'name', value: contaDigitada.nome || '',
     oninput: (e) => {
       if (slug.dataset.editado) return;
       slug.value = limparLink(primeiro(e.target.value)).replace(/-/g, '');
       atualizarPrevia();
     },
   });
+  if (contaDigitada.slug) slug.dataset.editado = '1';
   slug.addEventListener('input', () => {
     slug.dataset.editado = '1';
     slug.value = limparLink(slug.value);
@@ -343,12 +358,14 @@ function telaConta() {
     el('div', { class: 'coluna', style: 'margin-top: 6vh' },
       el('div', { class: 'cabeca' }, el('img', { class: 'cabeca-icone', src: '/icones/icone-192.png', alt: '' }), el('p', { class: 'logo-texto', style: 'font-size: 18px' }, 'Renova', el('span', {}, '.AI'))),
       el('h1', {}, titulo),
+      criando && el('button', { class: 'link', onclick: mudar('entrar') }, 'Já usa o Renova.AI? Entrar'),
+      contaExistente && el('p', { class: 'aviso', role: 'status' }, 'Você já tem conta com esse e-mail. Digite sua senha para entrar.'),
       contaApagada && el('p', { class: 'aviso' }, 'Sua conta e os dados dos seus alunos foram apagados.'),
       esqueci && el('p', { class: 'suave' }, 'Use o código de recuperação que você guardou ao criar a conta.')
     ),
     el('form', { class: 'coluna', style: 'gap: 14px', onsubmit: enviar },
       criando && el('div', { class: 'campo' }, el('label', { for: 'nome' }, 'Seu nome'), nome),
-      campo('E-mail', { id: 'email', name: 'email', type: 'email', required: true, autocomplete: 'email' }),
+      campo('E-mail', { id: 'email', name: 'email', type: 'email', required: true, autocomplete: 'email', value: contaDigitada.email || '' }),
       esqueci && campo('Código de recuperação', { id: 'codigo', name: 'codigo', type: 'text', required: true, autocapitalize: 'characters', autocomplete: 'off', placeholder: 'XXXX-XXXX-XXXX' }),
       campo(rotuloSenha, {
         id: 'senha', name: 'senha', type: 'password', required: true, minlength: '8',
@@ -361,7 +378,7 @@ function telaConta() {
         el('p', { class: 'pequeno suave link-final' }, 'Seus alunos vão abrir: ', el('span', {}, location.host + '/c/'), previa)
       ),
       criando && el('label', { class: 'marca' },
-        el('input', { type: 'checkbox', name: 'aceite', required: true }),
+        el('input', { type: 'checkbox', name: 'aceite', required: true, checked: !!contaDigitada.aceite }),
         el('span', { class: 'pequeno' }, 'Li e aceito os ',
           el('a', { href: '/termos', target: '_blank', rel: 'noopener' }, 'Termos de uso'), ' e a ',
           el('a', { href: '/privacidade', target: '_blank', rel: 'noopener' }, 'Política de privacidade'), '.')

@@ -41,7 +41,13 @@ test('fluxo completo: personal, aluno, renovação, frases, foto e IA', async ()
   assert.equal((await chamar('convite/rafa', 'POST', { nome: 'X', whatsapp: '62900001111', aceite: true })).status, 423);
   assert.equal((await chamar('conta/agenda/uso', 'PUT', { usa: true })).status, 400, 'sem grade não dá para ligar');
   assert.equal((await chamar('conta/agenda/uso', 'PUT', { usa: false })).corpo.usaAgenda, false);
-  assert.equal((await chamar('conta/criar', 'POST', { nome: 'Outro', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'outro', aceiteTermos: true })).status, 400);
+  // E-mail já cadastrado: a resposta avisa o painel para abrir a tela de entrar. Link repetido, não.
+  r = await chamar('conta/criar', 'POST', { nome: 'Outro', email: 'rafa@exemplo.com', senha: 'senha-forte-1', slug: 'outro', aceiteTermos: true });
+  assert.equal(r.status, 400);
+  assert.equal(r.corpo.contaExiste, true);
+  r = await chamar('conta/criar', 'POST', { nome: 'Outro', email: 'outro@exemplo.com', senha: 'senha-forte-1', slug: 'rafa', aceiteTermos: true });
+  assert.equal(r.status, 400);
+  assert.equal(r.corpo.contaExiste, undefined);
   assert.equal((await chamar('conta/criar', 'POST', { nome: 'Outro', email: 'o@exemplo.com', senha: 'senha-forte-1', slug: 'api', aceiteTermos: true })).status, 400);
 
   // Sai e entra de novo

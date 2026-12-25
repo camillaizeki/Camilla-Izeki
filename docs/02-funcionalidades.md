@@ -46,7 +46,7 @@ Todas as funcionalidades abaixo estão **implementadas e em produção [C]**. Ca
 - **Fluxo principal (criar):** preenche o formulário → o link é sugerido a partir do primeiro nome → servidor valida e cria a conta com teste grátis, seis frases padrão e código de recuperação → abre sessão (cookie de 30 dias) → tela mostra o código uma única vez.
 - **Fluxo principal (entrar):** e-mail + senha → sessão → painel.
 - **Alternativos:** "Esqueci minha senha" com e-mail + código → senha nova, sessões antigas encerradas, novo código mostrado. Sem código: botões de suporte (F26) e geração pela administração (F21). Aba Conta gera um novo código a qualquer momento.
-- **Exceções:** e-mail ou link já usados; link inválido ou reservado; senha curta; e-mail/senha incorretos (mensagem única, sem revelar qual).
+- **Exceções:** e-mail já cadastrado ao criar a conta → o painel abre a tela de entrar com o e-mail preenchido e o aviso "Você já tem conta com esse e-mail"; link já usado (o que foi digitado continua na tela, menos a senha); link inválido ou reservado; senha curta; e-mail/senha incorretos (mensagem única, sem revelar qual).
 - **Regras:** RN-41, RN-46, RN-49, RN-44.
 - **Saídas:** cookie `sessao` (HttpOnly, Secure, SameSite=Lax); código de recuperação.
 - **Componentes:** `telaConta()`, `telaCodigo()` em `public/js/painel.js`; rotas `conta/criar`, `conta/entrar`, `conta/sair`, `conta/redefinir`, `conta/recuperacao` em `src/api.js`; `hashSenha()` (PBKDF2-SHA256, 100 mil iterações).
@@ -277,7 +277,7 @@ Todas as funcionalidades abaixo estão **implementadas e em produção [C]**. Ca
 - **Objetivo:** transformar quem chega das redes sociais em teste grátis ou assinatura.
 - **Atores:** visitante (personal ainda sem conta).
 - **Conteúdo:** abertura com a tela real do app, situações do dia a dia, recursos, primeiros passos, instalação sem loja (vantagens, botão e passo a passo de Android e iPhone), teste grátis, planos, história do app, segurança, perguntas frequentes e chamada final. Botão fixo no pé da tela, no celular. As telas são do app, com alunos fictícios; a foto na imagem de conquista é de uma personal de verdade, sem o texto da blusa; usada com a autorização dela (23/12/2026). A seção da história usa a foto e os nomes das duas criadoras, enviados por elas.
-- **Fluxo (testar):** "Testar grátis" → `/painel?criar=1` → formulário de criar conta já aberto → primeiro acesso (F03).
+- **Fluxo (testar):** "Testar grátis" → `/painel?criar=1` → formulário de criar conta já aberto → primeiro acesso (F03). Quem já é cliente tem "Já usa o Renova.AI? Entrar" no topo do formulário.
 - **Fluxo (assinar):** "Assinar o anual" → `/painel?criar=1&plano=anual` → cria a conta → guarda o código → tela de planos com o plano já escolhido, antes do primeiro acesso → Pix ou cartão (F20). "Agora não, quero testar grátis primeiro" segue sem pagar. Quem já está conectado vai direto aos planos.
 - **Alternativos:** no navegador do Instagram, Facebook ou TikTok, a seção de instalação mostra "Abrir no Chrome para instalar" (Android) ou explica como abrir no Safari (iPhone); no celular, só o passo a passo daquele aparelho fica aberto; no Android, o botão da própria página instala o app.
 - **Exceções:** sem resposta de `GET /api/planos`, ficam os preços escritos no HTML; plano desconhecido no endereço é ignorado; conta com cortesia não vê a tela de planos.

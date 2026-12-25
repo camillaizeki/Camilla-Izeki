@@ -10,7 +10,7 @@ Requisitos **recuperados do código** (engenharia reversa): não havia documento
 
 | ID | Descrição | Finalidade | Critério de aceitação | Depende de | Evidência | Situação |
 |---|---|---|---|---|---|---|
-| RF-01 | O personal cria conta com nome, e-mail, senha, link de convite e aceite dos termos | Identificar o personal | Conta criada com teste grátis, frases padrão e código de recuperação; e-mail e link únicos | RN-41, RN-49 | `conta/criar` · `api.test.js`, `dados-e-termos.test.js` | Implementado |
+| RF-01 | O personal cria conta com nome, e-mail, senha, link de convite e aceite dos termos | Identificar o personal | Conta criada com teste grátis, frases padrão e código de recuperação; e-mail e link únicos; e-mail já cadastrado leva à tela de entrar, com o e-mail preenchido | RN-41, RN-49 | `conta/criar` · `api.test.js`, `dados-e-termos.test.js` | Implementado |
 | RF-02 | O personal entra e sai com e-mail e senha | Proteger os dados | Sessão de 30 dias em cookie HttpOnly; mensagem única para e-mail/senha errados | RF-01 | `conta/entrar`, `conta/sair` · `api.test.js` | Implementado |
 | RF-03 | O personal redefine a senha com o código de recuperação | Recuperar acesso sem e-mail | Código válido troca a senha, encerra sessões e gera novo código | RN-46 | `conta/redefinir` · `api.test.js` | Implementado |
 | RF-04 | O personal gera um novo código de recuperação | Repor código perdido | Código antigo deixa de valer | RN-46 | `conta/recuperacao` | Implementado |
