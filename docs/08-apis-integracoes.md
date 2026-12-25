@@ -66,6 +66,8 @@ Exemplo `POST /api/conta/criar`:
 { "ok": true, "codigo": "K7QM-2XPA-9TRB" }
 // resposta 400
 { "erro": "Esse link já está em uso. Escolha outro." }
+// resposta 400, e-mail já cadastrado (o painel abre a tela de entrar)
+{ "erro": "Já existe uma conta com esse e-mail.", "contaExiste": true }
 ```
 
 ### 8.2.2 Painel e alunos (F04, F06–F11)

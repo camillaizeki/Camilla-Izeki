@@ -17,7 +17,7 @@ Guia em linguagem simples para quem usa o Renova.AI: o **personal trainer**, o *
 
 **Cenário:** Rafa quer começar a usar o app.
 
-1. Pela página inicial, **"Testar grátis"** já abre o cadastro. Pelo painel, toque em **"Sou novo por aqui: criar conta"**.
+1. Pela página inicial, **"Testar grátis"** já abre o cadastro. Já tem conta? Toque em **"Já usa o Renova.AI? Entrar"**; se você usar um e-mail já cadastrado, o app leva você para a tela de entrar. Pelo painel, toque em **"Sou novo por aqui: criar conta"**.
 2. Preencha **Seu nome**, **E-mail**, **senha** (8 caracteres ou mais) e o **nome do link de convite** (sugerido a partir do seu nome; só letras minúsculas, números e hífen). Ex.: `rafa` → seus alunos abrirão `.../c/rafa`.
 3. Marque **"Li e aceito os Termos de uso e a Política de privacidade"** e toque em **Criar conta**.
 4. **Guarde o código de recuperação** que aparece (formato `XXXX-XXXX-XXXX`). Ele aparece **uma única vez** e é o que permite criar uma senha nova se você esquecer.
