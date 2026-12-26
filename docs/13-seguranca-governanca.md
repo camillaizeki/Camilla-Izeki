@@ -71,6 +71,8 @@ Este documento não contém senhas, tokens, chaves ou dados pessoais.
 
 **Isolamento entre personais** é testado (`comprovantes.test.js` – "validações e isolamento entre personais").
 
+**Privacidade na tela:** o olhinho do painel esconde os valores em dinheiro de quem está por perto (RN-58). É proteção visual, no aparelho; o controle de acesso continua sendo a senha e a sessão.
+
 ## 13.5 Auditoria e rastreabilidade
 
 | Evento | Registro |

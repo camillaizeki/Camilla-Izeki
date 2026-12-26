@@ -120,6 +120,7 @@ h3 { font-family: var(--titulo); font-weight: 700; font-size: 16px; }
   display: flex; align-items: center; justify-content: center; cursor: pointer;
   font: inherit; font-size: 22px; line-height: 1; color: var(--tinta);
 }
+.cartao.escuro .olhinho { margin: -8px -8px -8px 0; background: transparent; border-color: transparent; box-shadow: none; color: inherit; }
 .icone-botao:disabled { opacity: 0.35; cursor: default; box-shadow: none; }
 
 /* Campos */
