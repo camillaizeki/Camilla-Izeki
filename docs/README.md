@@ -85,3 +85,4 @@ Documentação integrada de negócio, requisitos, arquitetura e operação do **
 | 26/12/2026 | Olhinho no painel para esconder e mostrar os valores em dinheiro, com a escolha guardada no aparelho (F10, RF-51, RN-58, 13 §13.4) |
 | 26/12/2026 | Olhinho sempre fechado ao abrir o app e ao voltar para ele; a escolha deixa de ser guardada no aparelho (F10, RF-51, RN-58) |
 | 26/12/2026 | Conferência automática da documentação (`testes/documentacao.test.js`) e testes rodando em todo pull request; corrigidos trechos antigos sobre prévias, versão do banco e testes (11, 12, 14 D-02 e D-05, 07 §7.1) |
+| 26/12/2026 | E-mail de contato e suporte passa a ser app.renova.ai@gmail.com no app, na página de vendas, nos Termos e na Política; `VERSAO_TERMOS` não muda, então ninguém aceita de novo (F26, RN-41) |
