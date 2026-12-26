@@ -13,7 +13,7 @@ MP_SIMULADO=1 node testes/servidor-local.js  # com Mercado Pago simulado
 
 Ferramentas: `node:test` e `node:assert` (nativos do Node 22+), banco `node:sqlite` em memória com a interface do D1 (`testes/banco-falso.js`), Mercado Pago e IA simulados por funções injetadas no `env` (`MP_FETCH`, `AI`, `PUSH_FETCH`). Não há dependências externas.
 
-**Situação atual:** 20 arquivos, **118 testes, todos passando** (dezembro de 2026).
+**Situação atual:** 21 arquivos, **123 testes, todos passando** (dezembro de 2026).
 
 ## 12.2 Tipos de teste existentes
 
@@ -51,6 +51,7 @@ Ferramentas: `node:test` e `node:assert` (nativos do Node 22+), banco `node:sqli
 | `visitas.test.js` | 4 | aba Visitas sem credencial, leitura do Google simulado (JWT, funil, cache), mensagens de erro, contador sem identificação | RF-50 · RN-57 |
 | `exclusao-e-backup.test.js` | 5 | exclusão de conta, cópias (8, sem sessões, SQL, lista, falha) | RF-40, RF-41 · RN-42, RN-45 |
 | `migracao.test.js` | 2 | conversão da primeira versão; versão 2 | RNF-09 |
+| `documentacao.test.js` | 5 | a própria documentação: contagem de testes, arquivos e funções citados, rotas e versão do banco, requisitos na matriz, links | — |
 | `revisao.test.js` | 8 | pausa "voltar a cobrar", vários meses, vencimento 31, conversão 15, planilha, convite (WhatsApp), registros de acesso, cópia sem fotos | RF-11, RF-15, RF-16, RF-39, RF-41, RF-42 · RN-02, RN-05, RN-10, RN-13, RN-26, RN-44, RN-45 |
 
 ## 12.4 Cenários positivos e negativos (amostra)
@@ -89,8 +90,9 @@ Ferramentas: `node:test` e `node:assert` (nativos do Node 22+), banco `node:sqli
 2. Teste novo (ou ajustado) para cada regra nova ou alterada, citando o `RN-xx`.
 3. Mudança de banco: teste de migração a partir da versão anterior.
 4. Conferência manual das telas afetadas no servidor local (celular simulado: 390×844).
-5. Documentação atualizada no mesmo pull request.
+5. Documentação atualizada no mesmo pull request; o `documentacao.test.js` acusa contagem, função, rota, versão do banco, requisito ou link desatualizado.
+6. Os testes rodam sozinhos em todo pull request (`.github/workflows/testes.yml`).
 
 ## 12.7 Estratégia de homologação
 
-Não existe ambiente de homologação separado [V]. Prática atual: servidor local com dados de exemplo e Mercado Pago simulado; depois do merge, conferência no endereço de produção (verificar que o arquivo publicado contém a mudança). Recomendação: ambiente de preview da Cloudflare por pull request, com banco D1 próprio ([14](14-diagnostico-recomendacoes.md)).
+Desde 14/12/2026, cada pull request ganha uma **prévia** com endereço próprio e banco D1 só de testes (`renova-ai-previa`), usada para conferir as telas antes do merge [C]. Assinatura, `/admin` e agendador ficam desligados nela: esses fluxos são conferidos no servidor local, com o Mercado Pago simulado. Depois do merge, conferência no endereço de produção. Detalhes em [11 Instalação e operação](11-instalacao-operacao.md).

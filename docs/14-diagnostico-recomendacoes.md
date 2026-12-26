@@ -6,7 +6,7 @@ Avaliação crítica do estado em **dezembro de 2026**, depois da revisão geral
 
 ## 14.1 Pontos fortes (manter)
 
-- Regras de negócio isoladas em funções puras e bem testadas (118 testes, sem dependências).
+- Regras de negócio isoladas em funções puras e bem testadas (123 testes, sem dependências).
 - Migrações aditivas e versionadas, com teste de conversão: seguro para clientes em produção.
 - Privacidade por desenho: comprovante no celular, hash no servidor, saúde com consentimento, exportação e exclusão.
 - Idempotência nos pagamentos (liberação única, estorno único, chave de idempotência no Mercado Pago).
@@ -19,10 +19,10 @@ Avaliação crítica do estado em **dezembro de 2026**, depois da revisão geral
 | ID | Ponto | Criticidade | Impacto | Esforço | Prioridade |
 |---|---|---|---|---|---|
 | D-01 | **Sem testes automatizados de tela.** O erro que travava o cadastro pelo convite (corrigido em dez/2026) passou por todos os testes de servidor | Alta | Alto | M | **P1** |
-| D-02 | **Sem CI**: os testes não rodam sozinhos no pull request; o merge publica direto | Alta | Alto | P | **P1** |
+| D-02 | Os testes rodam sozinhos no pull request desde 26/12/2026, mas uma falha **ainda não bloqueia o merge**, que publica direto | Média | Alto | P | **P1** |
 | D-03 | `src/api.js` (~2.300 linhas) concentra todas as rotas com `if` encadeados; risco de ordem errada e de esquecer `personalLogado()` | Média | Médio | G | P2 |
 | D-04 | `public/js/painel.js` (~3.000 linhas) com estado global e redesenho total; difícil de manter | Média | Médio | G | P2 |
-| D-05 | Sem ambiente de homologação/preview com banco próprio | Média | Médio | M | P2 |
+| D-05 | ~~Sem ambiente de homologação/preview com banco próprio~~ **Resolvido em 14/12/2026**: prévia por pull request com D1 de testes | — | — | — | Feito |
 | D-06 | Sem chaves estrangeiras; exclusões dependem de listas no código (risco ao criar tabela nova) | Média | Médio | P | P2 |
 | D-07 | Fuso fixo UTC−3 em `hojeBR()` | Baixa | Baixo | P | P3 (correto hoje; só muda se voltar o horário de verão) |
 | D-08 | `valor_padrao`/`dia_padrao` sem uso | Baixa | Baixo | P | P3 |
@@ -78,8 +78,8 @@ flowchart LR
 
 | Aspecto | AS-IS | TO-BE |
 |---|---|---|
-| Qualidade | testes só de servidor; sem CI | CI no PR com testes de servidor e de tela (convite, painel, página do aluno) |
-| Ambientes | local + produção | local + preview por PR (D1 próprio) + produção |
+| Qualidade | testes de servidor e da documentação, no pull request | CI no PR com testes de servidor e de tela (convite, painel, página do aluno) |
+| Ambientes | local + prévia por PR (D1 próprio) + produção | local + preview por PR (D1 próprio) + produção |
 | Roteamento | `if` encadeados em um arquivo | tabela de rotas por domínio com middleware de sessão/plano |
 | Segurança | sem rate limit; sem auditoria de admin | rate limit (WAF ou D1) e auditoria |
 | Interface | um módulo grande com estado global | telas por arquivo, regras de exibição em módulos testáveis |
@@ -88,11 +88,11 @@ flowchart LR
 
 ## 14.4 Recomendações prioritárias
 
-1. **P1 · CI com testes** (D-02): GitHub Actions rodando `npm test` em todo PR; bloquear merge com falha.
+1. **P1 · Bloquear merge com falha** (D-02): o GitHub Actions já roda `npm test` em todo PR; falta exigir o resultado na proteção da `main`.
 2. **P1 · Testes de tela** (D-01): Playwright cobrindo o convite (com/sem anamnese, com/sem agenda, online), a baixa no painel e a página do aluno.
 3. **P1 · Limite de tentativas** (D-10): regra de rate limiting da Cloudflare para `/api/conta/entrar`, `/api/conta/redefinir` e `/api/admin/entrar`.
 4. **P2 · Alertas** (D-11): aviso ativo quando a cópia falhar ou atrasar e quando houver erro recorrente no webhook.
-5. **P2 · Preview com banco próprio** (D-05).
+5. ~~**P2 · Preview com banco próprio** (D-05)~~: feito em 14/12/2026.
 6. **P2 · Auditoria da administração** (D-12).
 7. ~~**P2 · Landing page do personal** (D-17)~~: feito em 23/12/2026 (F27).
 8. **P3 · Modularizar `api.js` e `painel.js`** (D-03, D-04) aos poucos, a cada funcionalidade tocada.

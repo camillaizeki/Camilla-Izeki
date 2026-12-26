@@ -92,7 +92,7 @@ Configure em **Cloudflare → Workers → renova-ai → Settings → Variables a
 | Local | `node testes/servidor-local.js` (banco em memória) |
 | Produção | Worker `renova-ai` (`https://renova-ai.apprenova.workers.dev`) |
 | Prévia (por branch) | `npx wrangler preview` no Workers Builds; endereço próprio por branch; banco D1 `renova-ai-previa`, **só com dados de teste**, compartilhado entre as prévias; agendador (aniversário, cópias), assinatura e `/admin` desligados (crons não rodam em prévias; sem segredos do Mercado Pago e sem `ADMIN_KEY`) |
-| Homologação | **não existe** [V]; usar a prévia do PR, ou o local com `MP_SIMULADO=1` ou token `TEST-` |
+| Homologação | é feita na prévia do PR (linha acima). Assinatura, administração e agendador não funcionam nela: conferir no local, com `MP_SIMULADO=1` ou token `TEST-` |
 
 ## 11.8 Monitoramento
 
