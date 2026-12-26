@@ -137,7 +137,7 @@ Todas as funcionalidades abaixo estão **implementadas e em produção [C]**. Ca
 
 - **Objetivo:** visão do mês: recebido, previsto, a vencer, em atraso e contagem de alunos.
 - **Conteúdo:** cartão "Verificar hoje" (vencidos, vencem hoje, avisaram que pagaram; atalhos Conferir, Lembrar e Ler comprovante); navegação entre os últimos 12 meses e até 12 futuros; recebido do mês e composição (de meses anteriores, adiantado); comparação com o mês anterior; barra "x de y pagas"; recebido por modalidade; A vencer / Em atraso; Ativos / Pausados / Inadimplentes (cada número abre a lista filtrada correspondente); horários vagos; próximos aniversários; convites (notificações, instalar, plano).
-- **Olhinho:** no topo do painel, no cartão do mês e no histórico do aluno; esconde ou mostra os valores em dinheiro das telas de consulta e guarda a escolha no aparelho.
+- **Olhinho:** no topo do painel, no cartão do mês e no histórico do aluno; os valores em dinheiro das telas de consulta começam sempre escondidos; o toque mostra, até a pessoa sair do app.
 - **Regras:** RN-07, RN-09, RN-16, RN-58.
 - **Componentes:** `abaInicio()`, `cartaoPorModalidade()`, `cartaoVagos()` em `painel.js`; rota `GET /api/painel` (`resumo`, `financeiro`); `serieMensal()`, `mesesFuturos()`, `projecaoDoMes()`, `posicaoAtual()`.
 

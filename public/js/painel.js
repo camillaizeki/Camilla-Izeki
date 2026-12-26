@@ -444,9 +444,9 @@ const gravarLocal = (chave, valor) => {
   } catch { /* sem armazenamento: vale só até fechar */ }
 };
 // Olhinho: esconde os valores em dinheiro nas telas de consulta, como nos apps de banco.
-// A escolha fica guardada neste aparelho. Ao dar baixa, editar ou enviar mensagem, o valor continua à vista.
-const CHAVE_VALORES = 'renova-valores-ocultos';
-let valoresOcultos = lerLocal(CHAVE_VALORES, false) === true;
+// Regra: sempre fechado ao abrir o app e ao voltar para ele. Só o toque do personal mostra os valores.
+// Ao dar baixa, editar ou enviar mensagem, o valor continua à vista.
+let valoresOcultos = true;
 const dinheiro = (centavos) => (valoresOcultos ? 'R$ ••••' : reais(centavos));
 
 function botaoOlhinho(local) {
@@ -455,12 +455,19 @@ function botaoOlhinho(local) {
     'aria-label': valoresOcultos ? 'Mostrar valores em dinheiro' : 'Esconder valores em dinheiro',
     onclick: () => {
       valoresOcultos = !valoresOcultos;
-      gravarLocal(CHAVE_VALORES, valoresOcultos);
       desenhar();
       document.querySelector(`.olhinho[data-local="${local}"]`)?.focus({ preventScroll: true });
     },
   }, icone(valoresOcultos ? 'olhoFechado' : 'olho'));
 }
+
+// Saiu do app (outro app, outra aba ou tela bloqueada): esconde de novo. Só redesenha onde não há nada sendo digitado;
+// nas outras telas, os valores se escondem na próxima atualização.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'hidden' || valoresOcultos) return;
+  valoresOcultos = true;
+  if (dados && !codigoNovo && !planoPedido && ['inicio', 'alunos'].includes(aba) && (!folha || folha.tipo === 'aluno')) desenhar();
+});
 
 const chaveParabens = () => 'renova-parabens-' + dados.hoje;
 const chaveMinimizado = () => 'renova-aniversario-min-' + dados.hoje;
