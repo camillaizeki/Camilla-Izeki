@@ -64,6 +64,8 @@ Documentação integrada de negócio, requisitos, arquitetura e operação do **
 | Débito resolvido ou risco novo | [14](14-diagnostico-recomendacoes.md) |
 | Termo novo | [15](15-glossario.md) |
 
+**Conferência automática:** `npm test` inclui `testes/documentacao.test.js`, que falha quando contagem de testes, função, rota, versão do banco, requisito ou link da documentação não bate com o código. Ele não lê o sentido do texto: fluxos e regras continuam conferidos por quem faz a mudança.
+
 **Checklist do pull request:** identificadores novos seguem a numeração existente (nunca reutilize um número removido; marque como "Removido"); referências a arquivos e funções conferidas no código; diagramas Mermaid válidos; links entre documentos funcionando; contagem de testes atualizada.
 
 ## Histórico
@@ -82,3 +84,5 @@ Documentação integrada de negócio, requisitos, arquitetura e operação do **
 | 25/12/2026 | Quem já tem conta e tenta criar outra com o mesmo e-mail vai para a tela de entrar, com o e-mail preenchido; atalho "Já usa o Renova.AI? Entrar" no topo do cadastro; erro no cadastro não apaga mais o que foi digitado (F01, F27, RF-01) |
 | 26/12/2026 | Olhinho no painel para esconder e mostrar os valores em dinheiro, com a escolha guardada no aparelho (F10, RF-51, RN-58, 13 §13.4) |
 | 26/12/2026 | Olhinho sempre fechado ao abrir o app e ao voltar para ele; a escolha deixa de ser guardada no aparelho (F10, RF-51, RN-58) |
+| 26/12/2026 | Conferência automática da documentação (`testes/documentacao.test.js`) e testes rodando em todo pull request; corrigidos trechos antigos sobre prévias, versão do banco e testes (11, 12, 14 D-02 e D-05, 07 §7.1) |
+| 26/12/2026 | E-mail de contato e suporte passa a ser app.renova.ai@gmail.com no app, na página de vendas, nos Termos e na Política; `VERSAO_TERMOS` não muda, então ninguém aceita de novo (F26, RN-41) |

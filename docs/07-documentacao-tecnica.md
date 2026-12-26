@@ -12,7 +12,7 @@ Descrição do propósito e do comportamento de cada módulo relevante, com as f
 |---|---|
 | `TABELAS`, `TABELAS_NOVAS` | `CREATE TABLE/INDEX IF NOT EXISTS`, executados sempre no primeiro acesso de cada instância |
 | `COLUNAS_NOVAS` | `ALTER TABLE ADD COLUMN`; erro "coluna já existe" é ignorado |
-| `CONVERSOES` | Conversões de dados numeradas (2 a 15); cada uma roda em lote com a gravação de `meta.versao` |
+| `CONVERSOES` | Conversões de dados numeradas (2 a 16); cada uma roda em lote com a gravação de `meta.versao` |
 | `prepararBanco(db)` | Executa o que falta e marca `pronto` (memória da instância) |
 | `esquecerBanco()` | Só para testes |
 | `FRASES_PADRAO` | Seis frases criadas para cada conta nova |

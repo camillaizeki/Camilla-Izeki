@@ -1,7 +1,7 @@
 // Pedido de suporte: WhatsApp ou e-mail, com a mensagem já começada.
 import { el } from './comum.js';
 
-export const SUPORTE_EMAIL = 'izekicamilla@gmail.com';
+export const SUPORTE_EMAIL = 'app.renova.ai@gmail.com';
 export const SUPORTE_WHATSAPP = '5562991070471';
 export const SUPORTE_WHATSAPP_TEXTO = '(62) 99107-0471';
 
