@@ -41,6 +41,8 @@ Guia em linguagem simples para quem usa o Renova.AI: o **personal trainer**, o *
 
 As janelas que abrem por cima fecham com **"Fechar"**, arrastando para baixo, tocando fora ou com o **voltar** do celular.
 
+**Esconder os valores:** toque no **olhinho** no topo do painel ou no cartão do mês. Os valores viram `R$ ••••` no Início, na lista e no histórico dos alunos, e continuam escondidos quando você abrir o app de novo neste aparelho. Toque outra vez para mostrar. Ao dar baixa, editar um aluno ou enviar mensagem, o valor aparece para você conferir.
+
 ### A4. Cadastrar um aluno você mesmo
 
 **Cenário:** a aluna Ana paga R$ 250,00 todo dia 5.

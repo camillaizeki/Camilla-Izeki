@@ -443,6 +443,25 @@ const gravarLocal = (chave, valor) => {
     localStorage.setItem(chave, JSON.stringify(valor));
   } catch { /* sem armazenamento: vale só até fechar */ }
 };
+// Olhinho: esconde os valores em dinheiro nas telas de consulta, como nos apps de banco.
+// A escolha fica guardada neste aparelho. Ao dar baixa, editar ou enviar mensagem, o valor continua à vista.
+const CHAVE_VALORES = 'renova-valores-ocultos';
+let valoresOcultos = lerLocal(CHAVE_VALORES, false) === true;
+const dinheiro = (centavos) => (valoresOcultos ? 'R$ ••••' : reais(centavos));
+
+function botaoOlhinho(local) {
+  return el('button', {
+    class: 'icone-botao olhinho', type: 'button', 'data-local': local,
+    'aria-label': valoresOcultos ? 'Mostrar valores em dinheiro' : 'Esconder valores em dinheiro',
+    onclick: () => {
+      valoresOcultos = !valoresOcultos;
+      gravarLocal(CHAVE_VALORES, valoresOcultos);
+      desenhar();
+      document.querySelector(`.olhinho[data-local="${local}"]`)?.focus({ preventScroll: true });
+    },
+  }, icone(valoresOcultos ? 'olhoFechado' : 'olho'));
+}
+
 const chaveParabens = () => 'renova-parabens-' + dados.hoje;
 const chaveMinimizado = () => 'renova-aniversario-min-' + dados.hoje;
 const parabensEnviados = () => new Set(lerLocal(chaveParabens(), []));
@@ -599,8 +618,8 @@ function cartaoAvisos() {
 const variacao = (agora, antes) => {
   const dif = agora - antes;
   const sinal = dif > 0 ? '+' : dif < 0 ? '−' : '';
-  const pct = antes > 0 ? ` (${sinal}${Math.abs(Math.round((dif / antes) * 100))}%)` : '';
-  return `${sinal}${reais(Math.abs(dif))}${pct}`;
+  const pct = antes > 0 && !valoresOcultos ? ` (${sinal}${Math.abs(Math.round((dif / antes) * 100))}%)` : '';
+  return `${sinal}${dinheiro(Math.abs(dif))}${pct}`;
 };
 
 function irParaAlunos(novoFiltro, modalidade = 'todas') {
@@ -642,10 +661,10 @@ function cartaoPorModalidade(pm, i, ehAtual) {
       onclick: () => irParaAlunos('todos', mod),
     },
       el('span', { class: 'pequeno suave' }, ROTULO_MODALIDADE[mod]),
-      el('strong', {}, reais(m.futuro ? m.previsto || 0 : m.recebido || 0)),
+      el('strong', {}, dinheiro(m.futuro ? m.previsto || 0 : m.recebido || 0)),
       el('span', { class: 'pequeno suave' }, ehAtual
         ? `${g.ativos} ${g.ativos === 1 ? 'ativo' : 'ativos'}${g.inadimplentes ? ` · ${g.inadimplentes} em atraso` : ''}`
-        : `de ${reais(m.previsto || 0)} previstos`)
+        : `de ${dinheiro(m.previsto || 0)} previstos`)
     );
   };
   return el('div', {},
@@ -678,7 +697,7 @@ function abaInicio() {
   if (anterior && !m.futuro) {
     const nomeAnterior = anterior.rotulo.split(' ')[0];
     comparacao = ehAtual
-      ? `${maiuscula(nomeAnterior)} fechou em ${reais(anterior.recebido)}.`
+      ? `${maiuscula(nomeAnterior)} fechou em ${dinheiro(anterior.recebido)}.`
       : m.recebido === anterior.recebido
         ? `Mesmo valor de ${nomeAnterior}.`
         : `${variacao(m.recebido, anterior.recebido)} em relação a ${nomeAnterior}.`;
@@ -707,19 +726,19 @@ function abaInicio() {
     ),
     m.futuro
       ? el('div', { class: 'cartao escuro' },
-          el('p', { class: 'suave' }, `Previsto para ${nomeMes}`),
-          el('p', { class: 'grande' }, reais(m.previsto)),
+          el('div', { class: 'linha entre' }, el('p', { class: 'suave' }, `Previsto para ${nomeMes}`), botaoOlhinho('mes')),
+          el('p', { class: 'grande' }, dinheiro(m.previsto)),
           el('p', { class: 'pequeno suave' }, m.pagas
-            ? `${reais(m.recebidoDoMes)} já recebidos adiantado, de ${m.pagas} ${m.pagas === 1 ? 'aluno' : 'alunos'}.`
+            ? `${dinheiro(m.recebidoDoMes)} já recebidos adiantado, de ${m.pagas} ${m.pagas === 1 ? 'aluno' : 'alunos'}.`
             : 'Nenhum pagamento adiantado para este mês.'),
           el('p', { class: 'pequeno suave' }, 'Estimativa pelos alunos ativos de hoje.')
         )
       : el('div', { class: 'cartao escuro' },
-          el('p', { class: 'suave' }, `Recebido em ${nomeMes}`),
-          el('p', { class: 'grande' }, reais(m.recebido)),
+          el('div', { class: 'linha entre' }, el('p', { class: 'suave' }, `Recebido em ${nomeMes}`), botaoOlhinho('mes')),
+          el('p', { class: 'grande' }, dinheiro(m.recebido)),
           m.deOutrosMeses > 0 && el('p', { class: 'pequeno suave' }, 'Inclui ' + [
-            m.deAnteriores ? `${reais(m.deAnteriores)} de meses anteriores` : null,
-            m.adiantado ? `${reais(m.adiantado)} pagos adiantado` : null,
+            m.deAnteriores ? `${dinheiro(m.deAnteriores)} de meses anteriores` : null,
+            m.adiantado ? `${dinheiro(m.adiantado)} pagos adiantado` : null,
           ].filter(Boolean).join(' e ') + '.'),
           comparacao && el('p', { class: 'pequeno suave' }, comparacao)
         ),
@@ -728,14 +747,14 @@ function abaInicio() {
       m.total
         ? [
             el('div', { class: 'barra', role: 'img', 'aria-label': `${pct}% do previsto já recebido` }, el('div', { style: `width: ${pct}%` })),
-            el('p', { class: 'pequeno suave' }, `${m.pagas} de ${m.total} pagas · ${reais(m.recebidoDoMes)} de ${reais(m.previsto)} previstos`),
+            el('p', { class: 'pequeno suave' }, `${m.pagas} de ${m.total} pagas · ${dinheiro(m.recebidoDoMes)} de ${dinheiro(m.previsto)} previstos`),
           ]
         : el('p', { class: 'suave' }, 'Nenhuma mensalidade neste mês.')
     ),
     f.porModalidade && cartaoPorModalidade(f.porModalidade, mesVisto, ehAtual),
     ehAtual && el('div', { class: 'dupla' },
-      bloco('A vencer', reais(f.aVencer), () => irParaAlunos('pendente')),
-      bloco('Em atraso', reais(f.emAtraso), () => irParaAlunos('atrasado'))
+      bloco('A vencer', dinheiro(f.aVencer), () => irParaAlunos('pendente')),
+      bloco('Em atraso', dinheiro(f.emAtraso), () => irParaAlunos('atrasado'))
     ),
     ehAtual && el('div', { class: 'resumo' },
       bloco('Ativos', String(f.alunos.ativos), () => irParaAlunos('ativos')),
@@ -855,8 +874,8 @@ function cartaoAluno(a) {
       el('div', {},
         el('h3', {}, a.nome),
         el('p', { class: 'pequeno suave' }, (separarModalidades() ? ROTULO_MODALIDADE[a.modalidade] + ' · ' : '') + (a.modo === 'pacote'
-          ? `Pacote de ${aulasTxt(a.pacoteAulas)} · ${reais(a.valor)}`
-          : a.valor ? `${reais(a.valor)} · vence dia ${a.diaVenc}` : 'Sem mensalidade definida'))
+          ? `Pacote de ${aulasTxt(a.pacoteAulas)} · ${dinheiro(a.valor)}`
+          : a.valor ? `${dinheiro(a.valor)} · vence dia ${a.diaVenc}` : 'Sem mensalidade definida'))
       ),
       el('span', { class: 'chip ' + classe }, rotulo)
     ),
@@ -866,7 +885,7 @@ function cartaoAluno(a) {
       parabensEnviados().has(a.id) ? el('span', { class: 'pequeno', style: 'color: var(--marca-texto); font-weight: 600' }, '✓ Parabéns enviado') : botaoParabens(a, 'link pequeno', 'Mandar parabéns')
     ),
     a.anamnese?.alertas.length > 0 && el('p', { class: 'pequeno', style: 'color: #b4321f; font-weight: 600' }, '⚠ Atenção à saúde: veja a anamnese'),
-    a.abertas.length > 1 && el('p', { class: 'pequeno' }, `${a.abertas.length} mensalidades em aberto: ${reais(a.totalAberto)}`),
+    a.abertas.length > 1 && el('p', { class: 'pequeno' }, `${a.abertas.length} mensalidades em aberto: ${dinheiro(a.totalAberto)}`),
     a.pagoAte && el('p', { class: 'pequeno' }, `Pago adiantado até ${a.pagoAte}.`),
     m?.informado && el('p', { class: 'pequeno suave' }, 'O aluno avisou que pagou. Confira antes de marcar.'),
     m && el('button', { class: 'botao menor', onclick: () => marcarPago(a, m) }, `Marcar ${m.rotulo.split(' ')[0]} como pago`),
@@ -1011,7 +1030,7 @@ function abaAlunos() {
   const vencemHoje = ativos.filter((a) => a.filtro === 'pendente' && a.dias === 0).length;
   const r = dados.resumo;
   const lista = el('div', { class: 'coluna', id: 'lista' }, ativos.length ? listaDeAlunos() : null);
-  const numero = (rotulo, valor) => el('div', { class: 'numero' }, el('span', { class: 'pequeno suave' }, rotulo), el('strong', {}, reais(valor)));
+  const numero = (rotulo, valor) => el('div', { class: 'numero' }, el('span', { class: 'pequeno suave' }, rotulo), el('strong', {}, dinheiro(valor)));
 
   return [
     !dados.personal.pixChave && el('p', { class: 'aviso' }, 'Cadastre sua chave Pix na aba Conta para os alunos conseguirem pagar pelo link.'),
@@ -1259,9 +1278,9 @@ async function abrirAluno(a, extra = {}) {
 function linhaMensalidade(a, m) {
   const [classe, rotulo] = CHIP_MENSALIDADE[m.situacao];
   const detalhe = {
-    pago: `Recebido em ${dataBR(m.recebidoEm)} · ${reais(m.valorRecebido || 0)}${m.adiantado ? ' · adiantado' : ''}`,
-    pendente: `Vence em ${dataBR(m.vencimento)} · ${reais(m.valor || 0)}`,
-    atrasado: `Venceu em ${dataBR(m.vencimento)} · ${reais(m.valor || 0)}`,
+    pago: `Recebido em ${dataBR(m.recebidoEm)} · ${dinheiro(m.valorRecebido || 0)}${m.adiantado ? ' · adiantado' : ''}`,
+    pendente: `Vence em ${dataBR(m.vencimento)} · ${dinheiro(m.valor || 0)}`,
+    atrasado: `Venceu em ${dataBR(m.vencimento)} · ${dinheiro(m.valor || 0)}`,
     pausado: 'Aluno em pausa neste vencimento',
     dispensado: 'Não será cobrada',
     anterior: 'Mês de treino anterior ao controle pelo app',
@@ -1408,7 +1427,7 @@ function folhaAluno() {
     blocoAnamnese(a),
     ehPacote && el('div', { class: 'cartao' },
       el('div', { class: 'linha entre' },
-        el('span', { class: 'suave' }, `Pacote de ${aulasTxt(a.pacoteAulas)} · ${reais(a.valor)}`),
+        el('span', { class: 'suave' }, `Pacote de ${aulasTxt(a.pacoteAulas)} · ${dinheiro(a.valor)}`),
         el('strong', {}, a.saldo < 0 ? `Deve ${aulasTxt(-a.saldo)}` : `Saldo: ${aulasTxt(a.saldo)}`)
       ),
       a.status === 'ativo' && el('div', { class: 'dupla' },
@@ -1429,7 +1448,7 @@ function folhaAluno() {
     propostaDoAluno(a) && el('button', { class: 'link pequeno', style: 'align-self: flex-start; min-height: 32px', onclick: () => abrirProposta(propostaDoAluno(a)) },
       `Proposta aceita em ${dataBR(propostaDoAluno(a).aceite.em.slice(0, 10))}`),
     folha.novaPausa && formularioPausa(a),
-    el('h3', {}, ehPacote ? 'Pacotes, aulas e pausas' : 'Mensalidades e pausas'),
+    el('div', { class: 'linha entre' }, el('h3', {}, ehPacote ? 'Pacotes, aulas e pausas' : 'Mensalidades e pausas'), botaoOlhinho('aluno')),
     !folha.mensalidades && el('p', { class: 'suave' }, 'Carregando…'),
     folha.mensalidades && !historico.length && el('p', { class: 'suave' }, ehPacote ? 'Nada por aqui ainda. Registre o pacote pago e as aulas dadas.' : 'Nada por aqui ainda. A primeira mensalidade aparece no mês em que o controle começa.'),
     folha.mensalidades && historico.map((item) => item.no()),
@@ -1443,7 +1462,7 @@ function folhaAluno() {
 function linhaPacote(a, k) {
   return el('div', { class: 'mensalidade' },
     el('div', { class: 'linha entre topo' },
-      el('div', {}, el('h3', {}, `Pacote de ${aulasTxt(k.aulas)}`), el('p', { class: 'pequeno suave' }, `Recebido em ${dataBR(k.recebidoEm)} · ${reais(k.valor)}`)),
+      el('div', {}, el('h3', {}, `Pacote de ${aulasTxt(k.aulas)}`), el('p', { class: 'pequeno suave' }, `Recebido em ${dataBR(k.recebidoEm)} · ${dinheiro(k.valor)}`)),
       el('span', { class: 'chip lima' }, 'Pago')
     ),
     el('div', { class: 'linha' }, el('button', { class: 'link pequeno', onclick: () => abrirPacote(a, k) }, 'Corrigir'))
@@ -2141,7 +2160,7 @@ function folhaProposta() {
     ),
     erro && el('p', { class: 'erro', role: 'alert' }, erro),
     folha.recemCriada && !x.aceite && el('p', { class: 'aviso' }, 'Proposta pronta. Agora é só enviar.'),
-    x.plano && el('p', { class: 'pequeno' }, el('span', { class: 'suave' }, 'Plano em destaque: '), `${x.plano.descricao} · ${reais(x.plano.valor)}${x.plano.mensal ? '/mês' : ''}`),
+    x.plano && el('p', { class: 'pequeno' }, el('span', { class: 'suave' }, 'Plano em destaque: '), `${x.plano.descricao} · ${dinheiro(x.plano.valor)}${x.plano.mensal ? '/mês' : ''}`),
     x.aceite && el('div', { class: 'cartao', style: 'border: 1.5px solid var(--marca); background: linear-gradient(160deg, var(--superficie) 40%, var(--marca-suave))' },
       el('div', { class: 'linha', style: 'gap: 8px' }, icone('check', { tamanho: 20, cor: '#00796A', traco: 3 }), el('h3', {}, 'Aceita')),
       el('p', { class: 'pequeno' }, `Em ${dataHoraBR(x.aceite.em)}, por ${x.aceite.nome}, CPF ${formatarCpfPainel(x.aceite.cpf)}.`),
@@ -3492,7 +3511,8 @@ function desenhar() {
   montar(
     el('header', { class: 'cabeca' },
       el('img', { class: 'cabeca-icone', src: '/icones/icone-192.png', alt: '' }),
-      el('div', {}, el('p', { class: 'logo-texto' }, 'Renova', el('span', {}, '.AI')), el('h1', {}, 'Painel de ' + P()))
+      el('div', { class: 'cresce' }, el('p', { class: 'logo-texto' }, 'Renova', el('span', {}, '.AI')), el('h1', {}, 'Painel de ' + P())),
+      botaoOlhinho('topo')
     ),
     el('nav', { class: 'abas', 'aria-label': 'Seções do painel' },
       abas.map(([id, rotulo]) => el('button', { class: 'aba', 'aria-pressed': String(aba === id), onclick: () => trocarAba(id) }, rotulo))

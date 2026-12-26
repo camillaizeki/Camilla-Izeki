@@ -19,6 +19,7 @@ Liga objetivos de negócio ([01](01-visao-negocio.md#13-objetivos)), funcionalid
 | OB-01 | F08 Pausas | RF-17 | RN-04, RN-05, RN-18 | rota `alunos/:id/pausas`; `pausaEm()`; `painel.js` `formularioPausa()`, `linhaPausa()` | `logica.test.js`, `revisao.test.js` | Implementado |
 | OB-01 | F09 Pacotes | RF-18 | RN-16, RN-17 | `lib/pacotes.js`; rotas `alunos/:id/aulas`, `alunos/:id/pacotes`; `painel.js` `folhaPacote()` | `pacotes.test.js`, `comprovantes.test.js` | Implementado |
 | OB-02 | F10 Dashboard | RF-19 | RN-07, RN-09, RN-16 | `GET /api/painel`; `resumoDoMes()`, `serieMensal()`, `mesesFuturos()`, `projecaoDoMes()`, `posicaoAtual()`; `painel.js` `abaInicio()` | `logica.test.js` (dashboard, adiantado), `modalidade.test.js` | Implementado |
+| OB-02 | F10 Olhinho dos valores | RF-51 | RN-58 | `painel.js` `botaoOlhinho()`, `dinheiro()`; ícones em `comum.js` | conferência manual | Implementado |
 | OB-02 | F11 Lista e filtros | RF-20 | RN-03, RN-22 | `filtroDoAluno()`; `painel.js` `abaAlunos()`, `noFiltro()`, `chipDoAluno()` | UI | Implementado |
 | OB-01 | F13 Comprovantes | RF-21 | RN-47, RN-11 | `public/comprovante/*`; rotas `comprovantes`, `comprovantes/verificar`; `src/worker.js` (`/comprovante`); `painel.js` `opcoesDoLeitor()` | `comprovantes.test.js`, `comprovante-leitura.test.js` | Implementado |
 | OB-04 | F12 Lembretes | RF-22, RF-23 | RN-22, RN-23, RN-30 | `painel.js` `folhaFila()`, `textoLembrete()`; rotas `ia/lembrete`, `alunos/:id/lembrado`; `pedirIA()` | `api.test.js` (IA), `logica.test.js` (fila por situação) | Implementado |
