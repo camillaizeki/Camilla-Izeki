@@ -83,7 +83,7 @@ Configure em **Cloudflare → Workers → renova-ai → Settings → Variables a
 - **Prévias:** nas outras branches, o Workers Builds roda `npx wrangler preview` (Worker Previews, em beta na Cloudflare). Cada branch ganha um endereço próprio, sob o mesmo Worker, com a configuração do bloco `previews` do `wrangler.jsonc`. O comando exige esse bloco; sem ele, o build da branch falha (aconteceu nos PRs #28 a #31). [C]
 - Fluxo recomendado: branch → pull request → `npm test` → testar no endereço da prévia → merge (squash) → acompanhar o build → conferir o app no ar.
 - As tabelas e conversões de banco rodam sozinhas no primeiro acesso depois da publicação (`prepararBanco()`).
-- Não há pipeline de testes automática no GitHub (Actions) [ver [14](14-diagnostico-recomendacoes.md)].
+- O GitHub Actions roda `npm test` em todo pull request e na `main` (`.github/workflows/testes.yml`); uma falha ainda não bloqueia o merge [ver [14](14-diagnostico-recomendacoes.md), D-02].
 
 ## 11.7 Ambientes
 
