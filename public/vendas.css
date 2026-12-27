@@ -120,6 +120,16 @@ main > .abertura { background: var(--teal); padding-block: 22px 0; overflow: hid
 .mini .inicio u, .mini .inicio img { width: 32px; height: 32px; border-radius: 9px; background: #dfe8e6; }
 .mini .inicio img { outline: 3px solid var(--laranja); }
 
+/* Depoimento */
+.depoimento { background: var(--coral); }
+.depoimento figure { display: grid; gap: 28px; margin: 36px 0 30px; }
+.depoimento img { width: min(320px, 82%); border: 8px solid #fff; border-radius: 26px; transform: rotate(-1.5deg); }
+.depoimento blockquote { display: grid; gap: 14px; margin: 0; font-size: 18px; max-width: 34em; }
+.depoimento .destaque { font: 700 clamp(26px, 6.6vw, 40px)/1.12 var(--titulo); letter-spacing: -0.02em; text-wrap: balance; }
+.depoimento figcaption { margin-top: 22px; }
+.depoimento figcaption strong { display: block; font: 700 21px var(--titulo); }
+.depoimento a { display: inline-block; padding: 9px 0; color: var(--tinta); font-weight: 600; }
+
 /* Teste grátis */
 .gratis { background: var(--profundo); color: #fff; }
 .gratis .faixa { display: grid; gap: 44px; }
@@ -213,6 +223,9 @@ details[open] summary::after { content: '−'; }
   .historia .faixa { align-items: center; gap: 60px; }
   .historia p { font-size: 19px; }
   .aparelhos { border: 0; }
+  .depoimento figure { grid-template-columns: 340px 1fr; gap: 64px; align-items: center; }
+  .depoimento img { width: 100%; }
+  .depoimento blockquote { font-size: 20px; }
   .vantagens { grid-template-columns: 1fr 1fr; }
   .colunas { grid-template-columns: repeat(3, 1fr); gap: 48px; }
   .duvidas .faixa { display: grid; grid-template-columns: 1fr 2fr; gap: 56px; }

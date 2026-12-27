@@ -88,3 +88,4 @@ Documentação integrada de negócio, requisitos, arquitetura e operação do **
 | 26/12/2026 | E-mail de contato e suporte passa a ser app.renova.ai@gmail.com no app, na página de vendas, nos Termos e na Política; `VERSAO_TERMOS` não muda, então ninguém aceita de novo (F26, RN-41) |
 | 27/12/2026 | Página de vendas: a seção "Duas amigas, um app" passa a contar a história verdadeira, do treino e dos domingos conferindo pagamento (F27) |
 | 27/12/2026 | Página de vendas: ajuste de redação na história das duas (F27) |
+| 27/12/2026 | Página de vendas: seção "Quem usa, recomenda", com o primeiro depoimento real (F27) |
