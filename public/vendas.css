@@ -54,9 +54,14 @@ main > .abertura { background: var(--teal); padding-block: 22px 0; overflow: hid
 .abertura .faixa { display: grid; gap: 34px; }
 .abertura-texto { display: grid; gap: 18px; align-content: center; }
 .abertura .nota { color: var(--tinta); }
-.abertura-imagem { height: 420px; }
+.abertura-imagem { height: auto; }
 .celular { width: min(330px, 86%); margin: 0 auto; border: 10px solid var(--tinta); border-radius: 46px; background: var(--tinta); overflow: hidden; }
 .celular img { width: 100%; border-radius: 35px; }
+/* No celular, a tela termina no fim do cartão das mensalidades: nada aparece cortado no meio. */
+@media (max-width: 859px) {
+  .celular { border-bottom: 0; border-radius: 46px 46px 0 0; }
+  .celular img { aspect-ratio: 640 / 1316; object-fit: cover; object-position: top; border-radius: 35px 35px 0 0; }
+}
 
 /* Dia a dia */
 .cenas { margin: 38px 0 40px; border-top: 2px solid var(--tinta); }
