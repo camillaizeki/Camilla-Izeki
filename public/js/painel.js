@@ -374,8 +374,8 @@ function telaConta() {
       criando && el('div', { class: 'campo' },
         el('label', { for: 'slug' }, 'Escolha um nome para o seu link de convite'),
         el('p', { class: 'pequeno suave', id: 'slug-ajuda' }, 'É por esse link que seus alunos fazem o cadastro. Use algo curto, como o seu nome. Só letras, números e hífen.'),
-        el('div', { class: 'grupo-link' }, el('span', { 'aria-hidden': 'true' }, '/c/'), slug),
-        el('p', { class: 'pequeno suave link-final' }, 'Seus alunos vão abrir: ', el('span', {}, location.host + '/c/'), previa)
+        slug,
+        el('p', { class: 'pequeno suave link-final' }, 'Seus alunos vão abrir:', el('br'), el('span', {}, location.host + '/c/'), previa)
       ),
       criando && el('label', { class: 'marca' },
         el('input', { type: 'checkbox', name: 'aceite', required: true, checked: !!contaDigitada.aceite }),
