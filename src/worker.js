@@ -8,6 +8,9 @@ import { fazerBackup } from '../lib/backup.js';
 // wrangler.jsonc. Na Cloudflare, os dias da semana vão de 1 (domingo) a 7; SUN evita confusão.
 const CRON_AVISOS = '0 11 * * *';
 
+// Link curto do perfil do Instagram: abre a página de vendas já com a origem da visita.
+const LINK_INSTA = '/?utm_source=instagram&utm_medium=bio&utm_content=bio';
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -20,6 +23,11 @@ export default {
     // lido: o personal volta ao painel e escolhe o comprovante por lá.
     if (url.pathname === '/comprovante') {
       return Response.redirect(new URL('/painel?comprovante=reenviar', url).href, 303);
+    }
+
+    // Aceita /Insta também: há teclado que põe maiúscula sozinho.
+    if (partes.length === 1 && partes[0].toLowerCase() === 'insta') {
+      return Response.redirect(new URL(LINK_INSTA, url).href, 302);
     }
 
     // Endereços bonitos: /c/<link do personal>, /a/<código do aluno> e /p/<código da proposta>

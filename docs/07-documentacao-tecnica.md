@@ -146,7 +146,7 @@ RN-43; RF-39. `dadosCompletos()` (JSON com personal, alunos sem token, mensalida
 
 ## 7.13 `src/worker.js`
 
-Entrada do Worker. `fetch`: `/api/*` → `atenderApi()`; `POST /comprovante` sem service worker → redireciona para `/painel?comprovante=reenviar`; `/c/x`, `/a/x`, `/p/x` → página correspondente (`lib/pagina.js`); o resto → `env.ASSETS`. `scheduled`: o cron diário roda `avisosDoDia()`; o de domingo, `fazerBackup()`.
+Entrada do Worker. `fetch`: `/api/*` → `atenderApi()`; `POST /comprovante` sem service worker → redireciona para `/painel?comprovante=reenviar`; `/insta` → página de vendas com a origem do Instagram; `/c/x`, `/a/x`, `/p/x` → página correspondente (`lib/pagina.js`); o resto → `env.ASSETS`. `scheduled`: o cron diário roda `avisosDoDia()`; o de domingo, `fazerBackup()`.
 
 ## 7.14 `src/api.js` — API
 
