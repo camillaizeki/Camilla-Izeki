@@ -92,4 +92,4 @@ Documentação integrada de negócio, requisitos, arquitetura e operação do **
 | 27/12/2026 | Link curto `/insta` para o perfil do Instagram, com a origem da visita marcada (F27, 07 §7.13, 08) |
 | 27/12/2026 | Página de vendas e imagem de compartilhamento com os valores escondidos, como no app; novo texto ao compartilhar o link (F27, RN-58) |
 | 27/12/2026 | Página de vendas no celular: a tela da abertura aparece até o cartão das mensalidades, sem corte no meio (F27) |
-| 27/12/2026 | Página de vendas: a abertura passa a dizer que funciona "sem baixar nada da loja" (F27) |
+| 27/12/2026 | Página de vendas: a abertura passa a dizer que funciona "sem baixar nada da loja de aplicativos" (F27) |
