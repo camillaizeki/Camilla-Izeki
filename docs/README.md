@@ -89,3 +89,4 @@ Documentação integrada de negócio, requisitos, arquitetura e operação do **
 | 27/12/2026 | Página de vendas: a seção "Duas amigas, um app" passa a contar a história verdadeira, do treino e dos domingos conferindo pagamento (F27) |
 | 27/12/2026 | Página de vendas: ajuste de redação na história das duas (F27) |
 | 27/12/2026 | Página de vendas: seção "Quem usa, recomenda", com o primeiro depoimento real (F27) |
+| 27/12/2026 | Link curto `/insta` para o perfil do Instagram, com a origem da visita marcada (F27, 07 §7.13, 08) |

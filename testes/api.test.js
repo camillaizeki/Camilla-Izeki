@@ -338,6 +338,11 @@ test('entrada do Worker encaminha API, links bonitos e arquivos', async () => {
   };
   const ir = (caminho) => worker.fetch(new Request('https://teste.local' + caminho), ambiente);
   assert.equal((await ir('/api/painel')).status, 401);
+  for (const curto of ['/insta', '/Insta/']) {
+    const r = await ir(curto);
+    assert.equal(r.status, 302);
+    assert.equal(r.headers.get('location'), 'https://teste.local/?utm_source=instagram&utm_medium=bio&utm_content=bio');
+  }
   await ir('/c/rafa');
   await ir('/a/abc123');
   await ir('/painel');
