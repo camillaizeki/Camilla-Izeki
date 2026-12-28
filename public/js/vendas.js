@@ -40,6 +40,7 @@ function mostrarFaixa() {
   // No Instagram do iPhone os três pontinhos ficam no alto, à direita; em outras redes o lugar muda.
   if (ehIOS && /Instagram/i.test(navigator.userAgent)) {
     ['faixa-onde', 'aviso-onde'].forEach((id) => { document.getElementById(id).textContent = 'no canto superior direito do celular'; });
+    ['faixa-opcao', 'aviso-opcao'].forEach((id) => { document.getElementById(id).textContent = 'Abrir no navegador externo'; });
   }
   document.getElementById('faixa-chrome').href = linkChrome('/?instalar');
 }

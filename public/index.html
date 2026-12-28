@@ -48,10 +48,18 @@
         <strong>Quer o ícone no celular?</strong>
         <ol>
           <li>Toque nos <b class="tecla">•••</b> <span id="faixa-onde">no canto da tela</span></li>
-          <li>Escolha <b>abrir no navegador</b></li>
+          <li>Escolha <b id="faixa-opcao">abrir no navegador</b></li>
         </ol>
       </div>
-      <p data-caso="iphone" hidden><strong>Quer o ícone no celular?</strong> Toque em <b>Compartilhar</b> e em <b>Adicionar à Tela de Início</b>. <a href="#instalar">Ver como</a></p>
+      <div data-caso="iphone" hidden>
+        <strong>Quer o ícone no celular?</strong>
+        <ol>
+          <li>Toque nos <b class="tecla">•••</b> do Safari e em <b>Compartilhar</b></li>
+          <li>Toque em <b>Ver Mais</b></li>
+          <li>Escolha <b>Adicionar à Tela de Início</b></li>
+        </ol>
+        <a href="#instalar">Ver com imagens</a>
+      </div>
       <p data-caso="android" hidden><strong>Quer o ícone no celular?</strong> <button type="button" id="faixa-botao" data-evento="instalar" data-local="faixa_topo">Instalar o app</button></p>
       <p data-caso="android-rede" hidden><strong>Quer o ícone no celular?</strong> <a id="faixa-chrome" href="/" data-evento="instalar" data-local="faixa_topo">Instalar pelo Chrome</a></p>
     </div>
@@ -174,7 +182,7 @@
     <ol>
       <li><h3>Acesse o Renova.AI</h3><p>Toque em “Testar grátis”. Abre no navegador do celular ou do computador.</p></li>
       <li><h3>Crie sua conta</h3><p>Nome, e-mail, senha e o nome do seu link de convite. Depois, diga como atende e seus horários.</p></li>
-      <li><h3>Coloque na tela inicial</h3><p>Dois toques no Android, três no iPhone. <a href="#instalar">Veja como é fácil</a>.</p></li>
+      <li><h3>Coloque na tela inicial</h3><p>Dois toques no Android e um passo a passo curto no iPhone. <a href="#instalar">Veja como é fácil</a>.</p></li>
       <li><h3>Chame seus alunos</h3><p>Mande o link de cadastro ou adicione você mesmo. As mensalidades do mês aparecem sozinhas.</p></li>
     </ol>
     <a class="botao" href="/painel?criar=1" data-evento="testar" data-local="passos">Criar minha conta grátis</a>
@@ -194,19 +202,19 @@
     <div class="instalar-acao" id="instalar-acao" hidden>
       <button class="botao" type="button" id="botao-instalar" data-evento="instalar" data-local="instalar">Instalar o app agora</button>
       <a class="botao" id="abrir-chrome" href="/" hidden data-evento="instalar" data-local="abrir_chrome">Abrir no Chrome para instalar</a>
-      <p class="nota" id="aviso-navegador" hidden>O navegador do Instagram e de outras redes não deixa instalar. Toque em <b>⋯</b> <span id="aviso-onde">no canto da tela</span>, escolha abrir no navegador e siga os passos abaixo.</p>
+      <p class="nota" id="aviso-navegador" hidden>O navegador do Instagram e de outras redes não deixa instalar. Toque em <b>⋯</b> <span id="aviso-onde">no canto da tela</span>, escolha <b id="aviso-opcao">abrir no navegador</b> e siga os passos abaixo.</p>
     </div>
     <div class="aparelhos" id="aparelhos">
       <details data-aparelho="iphone" open>
-        <summary>No iPhone, 3 toques</summary>
+        <summary>No iPhone, passo a passo</summary>
         <ol>
           <li>
-            <div class="mini" aria-hidden="true"><div class="corpo"></div><div class="barra base"><i>renova-ai…</i><b class="alvo"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M7 11H5v10h14V11h-2"/></svg></b></div></div>
-            <p>No Safari, toque em <b>Compartilhar</b>. Se não aparecer, toque antes em <b>⋯</b>.</p>
+            <div class="mini" aria-hidden="true"><div class="corpo"></div><div class="barra base"><i>renova-ai…</i><b class="alvo">⋯</b></div></div>
+            <p>No Safari, toque nos <b>•••</b> e em <b>Compartilhar</b>. Em alguns iPhones, o Compartilhar já aparece na barra.</p>
           </li>
           <li>
-            <div class="mini" aria-hidden="true"><div class="menu"><i>Copiar</i><i>Favoritos</i><i class="alvo">Adicionar à Tela de Início</i><i>Buscar</i></div></div>
-            <p>Escolha <b>Adicionar à Tela de Início</b>.</p>
+            <div class="mini" aria-hidden="true"><div class="menu"><i>Copiar</i><i class="alvo">Ver Mais</i><i>Buscar na Página</i><i class="alvo">Adicionar à Tela de Início</i></div></div>
+            <p>Toque em <b>Ver Mais</b> e escolha <b>Adicionar à Tela de Início</b>. Se não houver Ver Mais, role a lista.</p>
           </li>
           <li>
             <div class="mini" aria-hidden="true"><div class="inicio"><u></u><u></u><u></u><u></u><img src="/icones/icone-192.png" alt="" width="34" height="34" loading="lazy"><u></u></div></div>

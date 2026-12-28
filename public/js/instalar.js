@@ -73,12 +73,12 @@ export async function instalarAgora() {
 
 function passos() {
   if (dentroDeApp && ehIOS) {
-    return el('p', { class: 'pequeno' }, 'Toque no menu ', el('span', { class: 'tecla' }, '⋯'), ' desta tela e escolha abrir no navegador. No Safari, toque de novo em Instalar o app.');
+    return el('p', { class: 'pequeno' }, 'Toque no menu ', el('span', { class: 'tecla' }, '⋯'), ' no canto desta tela e escolha ', el('strong', {}, 'Abrir no navegador externo'), '. No Safari, toque de novo em Instalar o app.');
   }
   if (ehIOS) {
     return el('ol', { class: 'passos' },
-      el('li', {}, 'Toque em ', el('span', { class: 'tecla' }, icone('compartilhar', { tamanho: 16 }), 'Compartilhar'), '. Se não aparecer, toque antes em ', el('span', { class: 'tecla' }, '⋯'), '.'),
-      el('li', {}, 'Role e escolha ', el('strong', {}, 'Adicionar à Tela de Início'), '.'),
+      el('li', {}, 'Toque nos ', el('span', { class: 'tecla' }, '•••'), ' do Safari e em ', el('span', { class: 'tecla' }, icone('compartilhar', { tamanho: 16 }), 'Compartilhar'), '. Em alguns iPhones, ele já aparece na barra.'),
+      el('li', {}, 'Toque em ', el('strong', {}, 'Ver Mais'), ' (ou role a lista) e escolha ', el('strong', {}, 'Adicionar à Tela de Início'), '.'),
       el('li', {}, 'Toque em ', el('strong', {}, 'Adicionar'), '.')
     );
   }
