@@ -617,3 +617,11 @@ body.processando::before {
 .agenda-config-dia.com-erro { border-left: 3px solid var(--coral); padding-left: 10px; margin-left: -13px; }
 .erro-dia { margin: 0; color: var(--coral-texto); font-size: 13px; font-weight: 600; }
 .botao[aria-disabled='true'] { opacity: 0.6; }
+
+/* Primeiros passos do teste */
+.passo-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.passo { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; align-items: start; }
+.passo-marca { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--linha-forte); display: grid; place-items: center; color: #fff; }
+.passo.feito .passo-marca { background: var(--marca-forte); border-color: var(--marca-forte); }
+.passo.feito strong { color: var(--suave); font-weight: 600; }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

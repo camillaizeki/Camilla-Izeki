@@ -12,16 +12,16 @@ Descrição do propósito e do comportamento de cada módulo relevante, com as f
 |---|---|
 | `TABELAS`, `TABELAS_NOVAS` | `CREATE TABLE/INDEX IF NOT EXISTS`, executados sempre no primeiro acesso de cada instância |
 | `COLUNAS_NOVAS` | `ALTER TABLE ADD COLUMN`; erro "coluna já existe" é ignorado |
-| `CONVERSOES` | Conversões de dados numeradas (2 a 16); cada uma roda em lote com a gravação de `meta.versao` |
+| `CONVERSOES` | Conversões de dados numeradas (2 a 17); cada uma roda em lote com a gravação de `meta.versao` |
 | `prepararBanco(db)` | Executa o que falta e marca `pronto` (memória da instância) |
 | `esquecerBanco()` | Só para testes |
 | `FRASES_PADRAO` | Seis frases criadas para cada conta nova |
 
-**Esquema atual (versão 16):**
+**Esquema atual (versão 17):**
 
 | Tabela | Colunas | Observações |
 |---|---|---|
-| `personais` | id, slug, nome, email, senha_hash, senha_sal, pix_tipo, pix_chave, pix_nome, pix_cidade, valor_padrao, dia_padrao, tom, foto, criado_em, recuperacao_hash, plano, acesso_ate, cortesia, bloqueado, anamnese_ativa, agenda, usa_agenda, modalidades, proposta, termos_versao, termos_aceitos_em | `valor_padrao`/`dia_padrao` não são mais usados (gravados `NULL`); `agenda` e `proposta` são JSON; `usa_agenda` NULL = ainda não decidiu |
+| `personais` | id, slug, nome, email, senha_hash, senha_sal, pix_tipo, pix_chave, pix_nome, pix_cidade, valor_padrao, dia_padrao, tom, foto, criado_em, recuperacao_hash, plano, acesso_ate, cortesia, bloqueado, anamnese_ativa, agenda, usa_agenda, modalidades, proposta, termos_versao, termos_aceitos_em, celular, celular_pedido_em, novidades_em, novidades_retirada_em, contatos (JSON: tipo e data) | `valor_padrao`/`dia_padrao` não são mais usados (gravados `NULL`); `agenda` e `proposta` são JSON; `usa_agenda` NULL = ainda não decidiu |
 | `sessoes` | token, personal_id, expira_em | expira em 30 dias (segundos Unix) |
 | `alunos` | id, personal_id, token, nome, whatsapp, mes_inicio, meses_pausa, base_meses, seq_base, mes_cadastro, status, valor, dia_venc, lembrado_em, criado_em, data_inicio, mes_controle, gerar_desde, modo, pacote_aulas, pacote_informado_em, anamnese, ja_treina, modalidade, nascimento | `status`: novo, ativo, inativo; `modo`: mensal, pacote; `nascimento` "MM-DD"; `anamnese` JSON |
 | `pagamentos` | id, aluno_id, mes, status, informado_em, confirmado_em, valor_previsto, vencimento, recebido_em, valor_recebido, cobrar_na_pausa | `UNIQUE(aluno_id, mes)`; `status`: aberto, informado, confirmado, pausa, dispensado, anterior |
@@ -132,6 +132,10 @@ RN-25; RF-29. `gerarPix({ chave, nome, cidade, centavos, txid })` monta o BR Cod
 
 RF-50, RN-57, RI-09. `lerAnalytics(env, dias)` assina um JWT RS256 com a conta de serviço (`GA_CREDENCIAL`), troca por um token de leitura e pede dois lotes de cinco relatórios (`batchRunReports`) e o tempo real. Relatórios ficam 5 minutos na memória; erros viram mensagem (`ErroGA`). `contarUso()` soma uma abertura e `lerUso()` devolve os totais do período.
 
+### `lib/contato.js` e `public/js/mensagens.js`
+
+RF-52 a RF-54, RN-59 a RN-61. `momentoDoContato(p, { alunos, baixas }, agora)` diz qual mensagem combina com o personal, ou `null`; `aceitaNovidades(p)` confere a autorização; `lerContatos()` lê as mensagens já anotadas. Os textos ficam no navegador, em `textoMensagem()`, e a administração pode editá-los antes de enviar.
+
 ## 7.10 `lib/webpush.js` e `lib/avisos.js`
 
 RN-36, RN-44; RF-27, RF-42, RI-03. `webpush.js` implementa VAPID (JWT ES256) e cifra `aes128gcm` com WebCrypto, aceita só endpoints de serviços conhecidos (`enderecoValido`) e guarda as chaves VAPID em `meta` (ou usa `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`). `avisos.js`: `notificarPersonal()` (envia a todos os aparelhos e apaga inscrições 404/410) e `avisosDoDia()` (aniversariantes, um aviso por personal e dia, limpeza de `avisos_enviados` com mais de 60 dias e de `acessos` com mais de 6 meses).
@@ -196,6 +200,7 @@ Funções por área: conta (`telaConta`, `telaCodigo`, `telaTermos`, `telaTravad
 | `public/js/proposta-modelo.js` | regras da proposta (compartilhadas com o servidor): modelo, condições, CPF |
 | `public/js/planos.js` | planos, Pix na tela (expira em 30 min), cartão com renovação (Bricks), cancelamento |
 | `public/js/admin.js` | administração em cinco abas |
+| `public/js/mensagens.js` | textos das mensagens da administração aos personais |
 | `public/js/aniversario.js`, `campo-aniversario.js` | regras e campo de aniversário |
 | `public/js/notificacoes.js` | ativar, desativar, testar Web Push |
 | `public/js/instalar.js` | instalação do PWA no painel e na página de vendas: `instalado()`, `instalarAgora()`, `linkChrome()` |

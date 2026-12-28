@@ -18,8 +18,8 @@ Guia em linguagem simples para quem usa o Renova.AI: o **personal trainer**, o *
 **Cenário:** Rafa quer começar a usar o app.
 
 1. Pela página inicial, **"Testar grátis"** já abre o cadastro. Já tem conta? Toque em **"Já usa o Renova.AI? Entrar"**; se você usar um e-mail já cadastrado, o app leva você para a tela de entrar. Pelo painel, toque em **"Sou novo por aqui: criar conta"**.
-2. Preencha **Seu nome**, **E-mail**, **senha** (8 caracteres ou mais) e o **nome do link de convite** (sugerido a partir do seu nome; só letras minúsculas, números e hífen). Ex.: `rafa` → seus alunos abrirão `.../c/rafa`.
-3. Marque **"Li e aceito os Termos de uso e a Política de privacidade"** e toque em **Criar conta**.
+2. Preencha **Seu nome**, **E-mail**, **celular** (opcional, para a gente te ajudar no começo), **senha** (8 caracteres ou mais) e o **nome do link de convite** (sugerido a partir do seu nome; só letras minúsculas, números e hífen). Ex.: `rafa` → seus alunos abrirão `.../c/rafa`.
+3. Marque **"Li e aceito os Termos de uso e a Política de privacidade"** e, se quiser, **"Quero receber novidades e ofertas"**. Toque em **Criar conta**.
 4. **Guarde o código de recuperação** que aparece (formato `XXXX-XXXX-XXXX`). Ele aparece **uma única vez** e é o que permite criar uma senha nova se você esquecer.
    Se você tocou em **"Assinar"** na página inicial, os planos aparecem em seguida. Para pagar depois, toque em **"Agora não, quero testar grátis primeiro"**.
 5. Responda **"Como você atende seus alunos?"**: Presencial, Online ou Os dois.
@@ -37,7 +37,7 @@ Guia em linguagem simples para quem usa o Renova.AI: o **personal trainer**, o *
 | **Agenda** | Horários vagos, mapa da semana, horários dos alunos (some se você atende só online) |
 | **Novos** | Link de convite, propostas, anamnese, cadastros para confirmar |
 | **Conquista** | Sua foto e as frases da imagem que o aluno compartilha |
-| **Conta** | Pix, nome, tom das mensagens, modelo da proposta, avisos, plano, código de recuperação, seus dados, suporte, sair, apagar conta |
+| **Conta** | Pix, nome, celular, novidades e ofertas, tom das mensagens, modelo da proposta, avisos, plano, código de recuperação, seus dados, suporte, sair, apagar conta |
 
 As janelas que abrem por cima fecham com **"Fechar"**, arrastando para baixo, tocando fora ou com o **voltar** do celular.
 
@@ -146,6 +146,8 @@ A mensagem fala da jornada do aluno (meses de treino, próximo selo), nunca de d
 - **A vencer / Em atraso**: total em aberto agora.
 - **Ativos / Pausados / Inadimplentes**: toque para abrir a lista com o mesmo filtro.
 - Meses futuros mostram o **previsto** (estimado pelos alunos ativos de hoje) e o que já foi pago adiantado.
+
+- **Primeiros passos** (só no teste): mostra o que falta para começar. Toque em **Esconder** se não quiser ver.
 
 ### A13. Propostas
 
@@ -257,6 +259,9 @@ Abra o link `.../p/<código>`, leia valores e condições, preencha **nome compl
 | Tarefa | Onde |
 |---|---|
 | Ver receita, assinantes, conversão, MRR, estornos e exclusões | **Resumo** |
+| Ver quem está esperando uma mensagem | **Resumo → Para chamar** ou **Usuários → Para chamar** |
+| Mandar boas-vindas, ajuda ou aviso do teste | **Usuários → ficha → Falar com o personal**: confira o texto e toque em **Enviar pelo WhatsApp** ou **Enviar por e-mail**. Se desistir, toque em **Não enviei** |
+| Divulgar novidade ou oferta | **Usuários → Aceitam novidades → ficha → Novidade ou oferta** |
 | Dar dias extras, definir data final, cortesia, suspender | **Usuários → ficha** |
 | Registrar pagamento recebido por fora | **Usuários → ficha → Pagamento recebido** |
 | Gerar código de recuperação para quem perdeu senha e código | **Usuários → ficha** |
