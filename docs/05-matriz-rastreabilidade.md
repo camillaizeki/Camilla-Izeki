@@ -36,7 +36,7 @@ Liga objetivos de negócio ([01](01-visao-negocio.md#13-objetivos)), funcionalid
 | OB-09 | F24 Registros de acesso | RF-42 | RN-44 | `registrarAcesso()`; tabela `acessos`; `lib/avisos.js` (limpeza) | `revisao.test.js` | Implementado |
 | OB-01 | F25 PWA | RF-43 | RN-56 | `manifest.webmanifest`, `sw.js`, `instalar.js`, `comprovante/sw-compartilhamento.js`; `src/worker.js` (`POST /comprovante`) | UI (sem teste automatizado) | Implementado |
 | OB-08 | F26 Suporte | — | — | `public/js/suporte.js` | UI | Implementado |
-| OB-08 | F27 Página de vendas | RF-48, RF-49 | RN-54, RN-55 | `public/index.html`, `public/js/vendas.js`, `public/js/medicao.js`; `GET /api/planos`; `painel.js` `telaPlanoPedido()` | `vendas.test.js` | Implementado |
+| OB-08 | F27 Página de vendas | RF-48, RF-49 | RN-54, RN-55 | `public/index.html`, `public/js/vendas.js`, `public/js/medicao.js`; `lib/video.js`; `GET /api/planos`; `painel.js` `telaPlanoPedido()` | `vendas.test.js` | Implementado |
 
 ## 5.2 Análise de impacto por componente
 

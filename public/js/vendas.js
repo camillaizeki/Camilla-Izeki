@@ -29,6 +29,15 @@ if (ehIOS || ehAndroid) {
   aparelhos.prepend(passos(meu));
   passos(outro).open = false;
 }
+// Os vídeos (sem som) tocam sozinhos quando aparecem na tela e param quando saem dela.
+// Quem pediu menos animação no aparelho vê a imagem parada e toca no botão se quiser.
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const cinema = new IntersectionObserver((itens) => itens.forEach(({ isIntersecting, target }) => {
+    if (isIntersecting) target.play().catch(() => { /* o navegador não deixou: ficam os controles */ });
+    else target.pause();
+  }), { threshold: 0.4 });
+  aparelhos.querySelectorAll('video').forEach((v) => cinema.observe(v));
+}
 const acao = document.getElementById('instalar-acao');
 // Aviso no topo: quem chega pelo Instagram não encontra a opção de instalar, então ele diz o próximo passo daquele aparelho.
 const faixa = document.getElementById('faixa-instalar');

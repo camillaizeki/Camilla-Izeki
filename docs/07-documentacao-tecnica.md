@@ -146,7 +146,7 @@ RN-43; RF-39. `dadosCompletos()` (JSON com personal, alunos sem token, mensalida
 
 ## 7.13 `src/worker.js`
 
-Entrada do Worker. `fetch`: `/api/*` → `atenderApi()`; `POST /comprovante` sem service worker → redireciona para `/painel?comprovante=reenviar`; `/insta` → página de vendas com a origem do Instagram; `/c/x`, `/a/x`, `/p/x` → página correspondente (`lib/pagina.js`); o resto → `env.ASSETS`. `scheduled`: o cron diário roda `avisosDoDia()`; o de domingo, `fazerBackup()`.
+Entrada do Worker. `fetch`: `/api/*` → `atenderApi()`; `POST /comprovante` sem service worker → redireciona para `/painel?comprovante=reenviar`; `/insta` → página de vendas com a origem do Instagram; `/video/x` → `entregarVideo()` (`lib/video.js`), que devolve o vídeo da página de vendas inteiro ou o trecho pedido; `/c/x`, `/a/x`, `/p/x` → página correspondente (`lib/pagina.js`); o resto → `env.ASSETS`. `scheduled`: o cron diário roda `avisosDoDia()`; o de domingo, `fazerBackup()`.
 
 ## 7.14 `src/api.js` — API
 
@@ -200,7 +200,7 @@ Funções por área: conta (`telaConta`, `telaCodigo`, `telaTermos`, `telaTravad
 | `public/js/notificacoes.js` | ativar, desativar, testar Web Push |
 | `public/js/instalar.js` | instalação do PWA no painel e na página de vendas: `instalado()`, `instalarAgora()`, `linkChrome()` |
 | `public/js/suporte.js` | contatos de suporte |
-| `public/js/vendas.js` | página de vendas: preços atuais, ordem das instruções por aparelho, botão fixo, cliques |
+| `public/js/vendas.js` | página de vendas: preços atuais, ordem das instruções por aparelho, faixa de instalar, vídeos que tocam ao aparecer, botão fixo, cliques |
 | `public/js/medicao.js` | códigos do Google Analytics e do Meta Pixel, botão de desligar (`botaoDeMedicao()`) e eventos (`medir()`, `registrarConversao()`) |
 | `public/js/uso.js` | avisa o servidor que uma tela foi aberta: `contarTela()` |
 | `public/comprovante/leitura.js` | PDF (pdf.js) e OCR (Tesseract), arquivo só na memória, até 10 MB |
