@@ -98,3 +98,4 @@ Documentação integrada de negócio, requisitos, arquitetura e operação do **
 | 27/12/2026 | Faixa de instalar no iPhone dentro do Instagram em dois passos numerados, e passo a passo do Safari corrigido conforme um iPhone real, com "Ver Mais" (F25, F27, 10) |
 | 27/12/2026 | Página de vendas: vídeos sem som de iPhone e Android no lugar do passo a passo desenhado, entregues por `/video/:nome` (F27, 07 §7.13, 08) |
 | 28/12/2026 | Celular opcional e autorização para novidades no cadastro e na Conta; mensagens prontas aos personais na administração, por WhatsApp ou e-mail; cartão Primeiros passos no teste; Política de privacidade atualizada; banco na versão 17 (F28, RF-52 a RF-54, RN-59 a RN-61) |
+| 28/12/2026 | Página de vendas: texto da abertura resumido em duas frases, mantendo "como mensagem automática do aplicativo" (F27) |
