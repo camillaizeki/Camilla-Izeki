@@ -317,6 +317,7 @@ function cartaoPassos() {
   if (dados.personal.assinatura.situacao !== 'teste' || lerLocal(chavePassos(), false)) return null;
   const temAlunos = s.alunos >= s.meta;
   if (temAlunos && s.baixa) return null;
+  const aConfirmar = dados.alunos.filter((a) => a.status === 'novo').length;
   const passo = (feito, titulo, texto, ...acoes) => el('li', { class: 'passo' + (feito ? ' feito' : '') },
     el('span', { class: 'passo-marca', 'aria-hidden': 'true' }, feito ? icone('check', { tamanho: 16, traco: 3 }) : null),
     el('div', { class: 'coluna', style: 'gap: 6px' },
@@ -332,7 +333,8 @@ function cartaoPassos() {
   return el('div', { class: 'cartao' },
     el('div', { class: 'linha entre' }, el('h3', {}, 'Primeiros passos'), el('span', { class: 'chip lima' }, `${temAlunos + s.baixa} de 2`)),
     el('ol', { class: 'passo-lista' },
-      passo(temAlunos, `Cadastre ${s.meta} alunos`, `Você tem ${s.alunos}. Mande o convite e eles se cadastram sozinhos, ou cadastre você mesmo.`,
+      passo(temAlunos, `Cadastre ${s.meta} alunos`, `Você tem ${s.alunos}. Mande o convite: o aluno se cadastra e você confirma na aba Novos. Ou cadastre você mesmo.`,
+        aConfirmar > 0 && el('button', { class: 'botao menor', type: 'button', onclick: () => trocarAba('novos') }, aConfirmar === 1 ? 'Confirmar 1 cadastro' : `Confirmar ${aConfirmar} cadastros`),
         copiarConvite,
         el('button', { class: 'botao claro menor', type: 'button', onclick: () => abrirFormulario(null) }, 'Cadastrar aluno')),
       passo(s.baixa, 'Dê baixa no primeiro pagamento', 'Toque em "Marcar como pago" no aluno ou leia o comprovante do Pix.',
@@ -836,7 +838,7 @@ function abaInicio() {
     ehAtual && cartaoProximosAniversarios(),
     ehAtual && cartaoAtivarPush(),
     ehAtual && f.alunos.inativos > 0 && el('p', { class: 'pequeno suave centro' }, `${f.alunos.inativos} ${f.alunos.inativos === 1 ? 'aluno inativo' : 'alunos inativos'}.`),
-    ehAtual && !ativos.length && el('div', { class: 'cartao' },
+    ehAtual && !ativos.length && !cartaoPassos() && el('div', { class: 'cartao' },
       el('h3', {}, 'Comece cadastrando seus alunos'),
       el('p', { class: 'suave' }, 'Os números aparecem aqui assim que houver mensalidades.'),
       el('button', { class: 'botao menor', onclick: () => irParaAlunos('todos') }, 'Ir para Alunos')
