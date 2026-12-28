@@ -31,20 +31,17 @@ if (ehIOS || ehAndroid) {
 }
 const acao = document.getElementById('instalar-acao');
 // Aviso no topo: quem chega pelo Instagram não encontra a opção de instalar, então ele diz o próximo passo daquele aparelho.
-const CHAVE_FAIXA = 'renova-faixa-instalar';
 const faixa = document.getElementById('faixa-instalar');
-function faixaFechada() {
-  try { return localStorage.getItem(CHAVE_FAIXA) === 'fechada'; } catch { return false; }
-}
+let faixaFechada = false; // vale só para esta visita: a faixa volta sempre que a página é aberta
 function mostrarFaixa() {
   const caso = (ehIOS ? 'iphone' : 'android') + (dentroDeApp ? '-rede' : '');
-  faixa.hidden = instalado() || faixaFechada() || !(ehIOS || ehAndroid);
+  faixa.hidden = instalado() || faixaFechada || !(ehIOS || ehAndroid);
   faixa.querySelectorAll('[data-caso]').forEach((p) => { p.hidden = p.dataset.caso !== caso; });
   document.getElementById('faixa-chrome').href = linkChrome('/?instalar');
 }
 document.getElementById('faixa-fechar').addEventListener('click', () => {
-  faixa.hidden = true;
-  try { localStorage.setItem(CHAVE_FAIXA, 'fechada'); } catch { /* sem armazenamento: volta na próxima visita */ }
+  faixaFechada = true;
+  mostrarFaixa();
 });
 document.getElementById('faixa-botao').addEventListener('click', async () => {
   // Sem o pedido do navegador, leva ao passo a passo.
