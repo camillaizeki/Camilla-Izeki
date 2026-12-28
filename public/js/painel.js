@@ -330,9 +330,8 @@ function cartaoPassos() {
     onclick: async () => { copiarConvite.textContent = (await copiar(linkConvite())) ? 'Link copiado' : 'Copie na aba Novos'; },
   }, 'Copiar convite');
   return el('div', { class: 'cartao' },
-    el('div', { class: 'linha entre' }, el('h3', {}, 'Primeiros passos'), el('span', { class: 'chip lima' }, `${1 + temAlunos + s.baixa} de 3`)),
+    el('div', { class: 'linha entre' }, el('h3', {}, 'Primeiros passos'), el('span', { class: 'chip lima' }, `${temAlunos + s.baixa} de 2`)),
     el('ol', { class: 'passo-lista' },
-      passo(true, 'Diga como você atende'),
       passo(temAlunos, `Cadastre ${s.meta} alunos`, `Você tem ${s.alunos}. Mande o convite e eles se cadastram sozinhos, ou cadastre você mesmo.`,
         copiarConvite,
         el('button', { class: 'botao claro menor', type: 'button', onclick: () => abrirFormulario(null) }, 'Cadastrar aluno')),

@@ -294,7 +294,7 @@ Todas as funcionalidades abaixo estão **implementadas e em produção [C]**. Ca
 - **Objetivo:** ajudar quem está testando a chegar ao primeiro resultado e permitir que a administração fale com cada personal na hora certa.
 - **Atores:** personal; administração.
 - **Celular e novidades:** o cadastro pede o celular, opcional, e oferece uma caixa desmarcada para receber novidades e ofertas. Quem já tinha conta vê o pedido uma vez no Início ("Salvar" ou "Agora não"). Os dois ficam na aba Conta, onde podem mudar.
-- **Primeiros passos:** durante o teste, um cartão no Início mostra três passos: dizer como atende, cadastrar 5 alunos (com "Copiar convite" e "Cadastrar aluno") e dar a primeira baixa. Some quando tudo é feito ou quando o personal toca em "Esconder".
+- **Primeiros passos:** durante o teste, um cartão no Início mostra dois passos: cadastrar 5 alunos (com "Copiar convite" e "Cadastrar aluno") e dar a primeira baixa. Some quando tudo é feito ou quando o personal toca em "Esconder".
 - **Mensagem da administração:** em Usuários, o filtro "Para chamar" e o número no Resumo mostram quem espera uma mensagem. A ficha traz o texto pronto do momento (boas-vindas, oferecer ajuda, teste acabando, teste acabou), que pode ser trocado e editado. "Enviar pelo WhatsApp" aparece quando há celular; "Enviar por e-mail", sempre. O envio é feito pela pessoa, no aparelho dela; o app anota a data, e "Não enviei" desfaz.
 - **Novidade ou oferta:** só aparece para quem autorizou. O filtro "Aceitam novidades" lista essas pessoas.
 - **Exceções:** celular inválido; novidade com o texto entre colchetes ainda por preencher não é enviada; quem não autorizou é recusado também no servidor.
