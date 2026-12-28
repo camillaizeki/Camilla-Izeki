@@ -37,6 +37,11 @@ function mostrarFaixa() {
   const caso = (ehIOS ? 'iphone' : 'android') + (dentroDeApp ? '-rede' : '');
   faixa.hidden = instalado() || faixaFechada || !(ehIOS || ehAndroid);
   faixa.querySelectorAll('[data-caso]').forEach((p) => { p.hidden = p.dataset.caso !== caso; });
+  // No Instagram do iPhone os três pontinhos ficam no alto, à direita; em outras redes o lugar muda.
+  if (ehIOS && /Instagram/i.test(navigator.userAgent)) {
+    ['faixa-onde', 'aviso-onde'].forEach((id) => { document.getElementById(id).textContent = 'no canto superior direito do celular'; });
+    ['faixa-opcao', 'aviso-opcao'].forEach((id) => { document.getElementById(id).textContent = 'Abrir no navegador externo'; });
+  }
   document.getElementById('faixa-chrome').href = linkChrome('/?instalar');
 }
 document.getElementById('faixa-fechar').addEventListener('click', () => {
@@ -66,7 +71,7 @@ function atualizarInstalacao() {
 iniciarInstalacao(atualizarInstalacao);
 atualizarInstalacao();
 // Quem veio do Instagram pelo botão "Abrir no Chrome" continua do mesmo ponto.
-if (new URLSearchParams(location.search).has('instalar')) document.getElementById('instalar').scrollIntoView();
+if (new URLSearchParams(location.search).has('instalar')) (acao.hidden ? document.getElementById('instalar') : acao).scrollIntoView({ block: acao.hidden ? 'start' : 'center' });
 botaoInstalar.addEventListener('click', async () => {
   if (await instalarAgora()) return;
   // O navegador não ofereceu o pedido: mostra o caminho pelo menu.

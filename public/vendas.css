@@ -55,7 +55,10 @@ main > section { padding-block: clamp(64px, 11vw, 116px); }
 .faixa-instalar img { flex: none; border-radius: 10px; }
 .faixa-instalar-texto { flex: 1; font-size: 15px; line-height: 1.4; }
 .faixa-instalar-texto strong { display: block; font-family: var(--titulo); }
-.faixa-instalar-texto .tecla { letter-spacing: 1px; }
+.faixa-instalar-texto ol { display: grid; gap: 4px; margin-top: 4px; counter-reset: passo; }
+.faixa-instalar-texto li { position: relative; padding-left: 28px; counter-increment: passo; }
+.faixa-instalar-texto li::before { content: counter(passo); position: absolute; left: 0; top: 1px; width: 20px; height: 20px; border-radius: 50%; background: var(--profundo); color: #fff; font: 700 12px/20px var(--titulo); text-align: center; }
+.faixa-instalar-texto .tecla { display: inline-block; padding: 0 8px; border-radius: 99px; background: #fff; box-shadow: 0 0 0 1px var(--linha); letter-spacing: 1px; }
 .faixa-instalar-texto a, .faixa-instalar-texto button { display: inline-flex; align-items: center; min-height: 32px; padding: 0; border: 0; background: none; color: var(--teal-forte); font: 700 15px/1.2 Inter, system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .faixa-instalar-fechar { flex: none; width: 44px; height: 44px; margin-right: -12px; border: 0; background: none; color: var(--tinta); font: 400 26px/1 Inter, system-ui, sans-serif; cursor: pointer; }
 

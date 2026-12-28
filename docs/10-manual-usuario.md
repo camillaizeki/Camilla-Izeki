@@ -11,7 +11,7 @@ Guia em linguagem simples para quem usa o Renova.AI: o **personal trainer**, o *
 ### A1. Como acessar
 
 1. No celular, abra o endereço do Renova.AI e toque em **"Testar grátis"** para criar a conta, ou em **"Entrar"** se já tem uma (ou vá direto para `/painel`).
-2. Recomendado: coloque o app na tela de início. Toque em **"Instalar o app"**, que fica no topo do painel até você instalar. No **Android**, confirme em **Instalar**; no **iPhone**, o botão mostra os passos do Safari: **Compartilhar → Adicionar à Tela de Início**. No Safari do iPhone o botão continua aparecendo depois de instalar; abra pelo ícone.
+2. Recomendado: coloque o app na tela de início. Toque em **"Instalar o app"**, que fica no topo do painel até você instalar. No **Android**, confirme em **Instalar**; no **iPhone**, o botão mostra os passos do Safari: **••• → Compartilhar → Ver Mais → Adicionar à Tela de Início → Adicionar** (em alguns iPhones, o Compartilhar já aparece na barra e a lista só precisa ser rolada). No Safari do iPhone o botão continua aparecendo depois de instalar; abra pelo ícone.
 
 ### A2. Criar a conta (configuração inicial)
 
