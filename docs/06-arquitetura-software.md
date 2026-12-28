@@ -63,6 +63,7 @@ O Renova.AI é um **monólito serverless** em um único **Cloudflare Worker**:
 │   ├── pix.js             BR Code (Pix copia e cola)
 │   ├── webpush.js         VAPID e criptografia do Web Push
 │   ├── avisos.js          rotina diária (aniversários, limpezas)
+│   ├── contato.js         momento do personal e autorização para novidades
 │   ├── backup.js          cópia semanal e restauração
 │   ├── exportar.js        CSV e JSON do personal
 │   ├── analytics.js       leitura do Google Analytics (aba Visitas)
@@ -331,6 +332,9 @@ erDiagram
     text agenda
     text proposta
     text modalidades
+    text celular
+    text novidades_em
+    text contatos
   }
   alunos {
     int id PK

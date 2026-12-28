@@ -1,6 +1,6 @@
 # Documentação do Renova.AI
 
-Documentação integrada de negócio, requisitos, arquitetura e operação do **Renova.AI**, app para personal trainers controlarem alunos e mensalidades sem "cara de cobrança". Produzida a partir da análise integral do código (dezembro de 2026, banco na versão 16) e mantida a cada mudança — veja [Manutenção desta documentação](#manutenção-desta-documentação).
+Documentação integrada de negócio, requisitos, arquitetura e operação do **Renova.AI**, app para personal trainers controlarem alunos e mensalidades sem "cara de cobrança". Produzida a partir da análise integral do código (dezembro de 2026, banco na versão 17) e mantida a cada mudança — veja [Manutenção desta documentação](#manutenção-desta-documentação).
 
 > **Legenda usada em todos os documentos:** **[C]** comprovado no código · **[I]** inferido · **[V]** precisa de validação com o negócio.
 
@@ -9,7 +9,7 @@ Documentação integrada de negócio, requisitos, arquitetura e operação do **
 | # | Documento | Para quem | Conteúdo |
 |---|---|---|---|
 | 01 | [Visão de negócio](01-visao-negocio.md) | todos | problema, objetivos (OB), público, atores, processos, escopo, indicadores |
-| 02 | [Funcionalidades](02-funcionalidades.md) | negócio, analistas | F01–F27 com fluxos, exceções, regras e componentes |
+| 02 | [Funcionalidades](02-funcionalidades.md) | negócio, analistas | F01–F28 com fluxos, exceções, regras e componentes |
 | 03 | [Requisitos](03-requisitos.md) | analistas, devs | RF, RNF, RI, implícitos e lacunas |
 | 04 | [Regras de negócio](04-regras-negocio.md) | negócio, devs | RN-01–RN-56 com implementação e teste |
 | 05 | [Matriz de rastreabilidade](05-matriz-rastreabilidade.md) | analistas, devs | objetivo → funcionalidade → requisito → regra → código → teste; análise de impacto |
@@ -97,4 +97,5 @@ Documentação integrada de negócio, requisitos, arquitetura e operação do **
 | 27/12/2026 | Página de vendas no celular: faixa no topo explica como pôr o ícone na tela, conforme o aparelho e o navegador, com opção de fechar só naquela visita (F27, RN-56) |
 | 27/12/2026 | Faixa de instalar no iPhone dentro do Instagram em dois passos numerados, e passo a passo do Safari corrigido conforme um iPhone real, com "Ver Mais" (F25, F27, 10) |
 | 27/12/2026 | Página de vendas: vídeos sem som de iPhone e Android no lugar do passo a passo desenhado, entregues por `/video/:nome` (F27, 07 §7.13, 08) |
-| 27/12/2026 | Página de vendas: texto da abertura resumido em duas frases, e vídeos de instalar refeitos para nenhuma frase aparecer cortada (F27) |
+| 28/12/2026 | Celular opcional e autorização para novidades no cadastro e na Conta; mensagens prontas aos personais na administração, por WhatsApp ou e-mail; cartão Primeiros passos no teste; Política de privacidade atualizada; banco na versão 17 (F28, RF-52 a RF-54, RN-59 a RN-61) |
+| 28/12/2026 | Página de vendas: texto da abertura resumido em duas frases, mantendo "como mensagem automática do aplicativo" (F27) |

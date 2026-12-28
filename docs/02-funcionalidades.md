@@ -33,6 +33,7 @@ Todas as funcionalidades abaixo estão **implementadas e em produção [C]**. Ca
 | [F25](#f25) | App na tela de início e compartilhamento | Personal | PWA |
 | [F26](#f26) | Suporte | Personal | Conta, telas de erro |
 | [F27](#f27) | Página de vendas | Visitante | `/` |
+| [F28](#f28) | Primeiros passos e contato com o personal | Personal / Administração | aba Início, aba Conta, Admin › Usuários |
 
 ---
 
@@ -42,7 +43,7 @@ Todas as funcionalidades abaixo estão **implementadas e em produção [C]**. Ca
 - **Objetivo:** identificar o personal e proteger os dados dos alunos dele.
 - **Atores:** personal; administração (código de recuperação).
 - **Pré-condições:** nenhuma para criar; conta existente para entrar.
-- **Entradas:** nome (2–60), e-mail, senha (8–100), link de convite (slug), aceite dos termos; para recuperar: e-mail, código e senha nova.
+- **Entradas:** nome (2–60), e-mail, celular (opcional), senha (8–100), link de convite (slug), aceite dos termos, autorização para novidades (opcional, F28); para recuperar: e-mail, código e senha nova.
 - **Fluxo principal (criar):** preenche o formulário → o link é sugerido a partir do primeiro nome → servidor valida e cria a conta com teste grátis, seis frases padrão e código de recuperação → abre sessão (cookie de 30 dias) → tela mostra o código uma única vez.
 - **Fluxo principal (entrar):** e-mail + senha → sessão → painel.
 - **Alternativos:** "Esqueci minha senha" com e-mail + código → senha nova, sessões antigas encerradas, novo código mostrado. Sem código: botões de suporte (F26) e geração pela administração (F21). Aba Conta gera um novo código a qualquer momento.
@@ -232,7 +233,7 @@ Todas as funcionalidades abaixo estão **implementadas e em produção [C]**. Ca
 ## F21 · Administração
 
 - **Objetivo:** operar o negócio Renova.AI.
-- **Abas:** **Resumo** (usuários por situação, receita, MRR, conversão, gráfico de 12 meses, pagamentos para olhar, estornos, vencendo em 7 dias, exclusões, aviso de cópia de segurança); **Usuários** (lista com filtro; ficha com somar dias, data final, cortesia, suspender, pagamento recebido por fora, código de recuperação, conferir/cancelar renovação); **Pagamentos** (filtro por situação, conferir no Mercado Pago); **Visitas** (Google Analytics da página de vendas por período de 1, 7, 28 ou 90 dias: visitantes, visitas, pessoas agora, origem, vídeo, ações, contas, assinaturas, cidade, aparelho e horário; e contador de uso das telas do painel e do aluno, RN-57); **Configuração** (preços, dias de teste, desconto no Pix, parcelas; cópias de segurança: lista, baixar, "Fazer uma cópia agora").
+- **Abas:** **Resumo** (usuários por situação, receita, MRR, conversão, gráfico de 12 meses, pagamentos para olhar, estornos, vencendo em 7 dias, exclusões, aviso de cópia de segurança); **Usuários** (lista com filtro, incluindo "Para chamar" e "Aceitam novidades"; ficha com mensagem pronta para o personal (F28), somar dias, data final, cortesia, suspender, pagamento recebido por fora, código de recuperação, conferir/cancelar renovação); **Pagamentos** (filtro por situação, conferir no Mercado Pago); **Visitas** (Google Analytics da página de vendas por período de 1, 7, 28 ou 90 dias: visitantes, visitas, pessoas agora, origem, vídeo, ações, contas, assinaturas, cidade, aparelho e horário; e contador de uso das telas do painel e do aluno, RN-57); **Configuração** (preços, dias de teste, desconto no Pix, parcelas; cópias de segurança: lista, baixar, "Fazer uma cópia agora").
 - **Pré-condições:** segredo `ADMIN_KEY` com 20+ caracteres; sessão de 12 h. Os números do Google exigem o segredo `GA_CREDENCIAL`; sem ele, a aba Visitas avisa e mostra só o contador.
 - **Componentes:** `public/js/admin.js`; `lib/analytics.js`, `lib/uso.js`; `rotasAdmin()`, `resumoAdmin()`, `listarUsuarios()` em `src/api.js`.
 
@@ -286,3 +287,16 @@ Todas as funcionalidades abaixo estão **implementadas e em produção [C]**. Ca
 - **Exceções:** sem resposta de `GET /api/planos`, ficam os preços escritos no HTML; plano desconhecido no endereço é ignorado; conta com cortesia não vê a tela de planos.
 - **Regras:** RN-54, RN-55, RN-37.
 - **Componentes:** `public/index.html`, `public/vendas.css`, `public/js/vendas.js`, `public/js/medicao.js`, `public/medicao.html`; `telaPlanoPedido()` em `painel.js`; `escolherPlanoInicial()` em `planos.js`; rota `GET /api/planos`; `public/robots.txt`, `public/sitemap.xml`, `public/_headers`.
+
+<a id="f28"></a>
+## F28 · Primeiros passos e contato com o personal
+
+- **Objetivo:** ajudar quem está testando a chegar ao primeiro resultado e permitir que a administração fale com cada personal na hora certa.
+- **Atores:** personal; administração.
+- **Celular e novidades:** o cadastro pede o celular, opcional, e oferece uma caixa desmarcada para receber novidades e ofertas. Quem já tinha conta vê o pedido uma vez no Início ("Salvar" ou "Agora não"). Os dois ficam na aba Conta, onde podem mudar.
+- **Primeiros passos:** durante o teste, um cartão no Início mostra dois passos: cadastrar 5 alunos (com "Copiar convite", "Cadastrar aluno" e, quando há cadastro esperando, "Confirmar cadastros") e dar a primeira baixa. Some quando tudo é feito ou quando o personal toca em "Esconder".
+- **Mensagem da administração:** em Usuários, o filtro "Para chamar" e o número no Resumo mostram quem espera uma mensagem. A ficha traz o texto pronto do momento (boas-vindas, oferecer ajuda, teste acabando, teste acabou), que pode ser trocado e editado. "Enviar pelo WhatsApp" aparece quando há celular; "Enviar por e-mail", sempre. O envio é feito pela pessoa, no aparelho dela; o app anota a data, e "Não enviei" desfaz.
+- **Novidade ou oferta:** só aparece para quem autorizou. O filtro "Aceitam novidades" lista essas pessoas.
+- **Exceções:** celular inválido; novidade com o texto entre colchetes ainda por preencher não é enviada; quem não autorizou é recusado também no servidor.
+- **Regras:** RN-59, RN-60, RN-61.
+- **Componentes:** `campoCelular()`, `marcaNovidades()`, `cartaoPedirCelular()`, `cartaoPassos()` em `public/js/painel.js`; `cartaoMensagem()` em `public/js/admin.js`; `textoMensagem()` em `public/js/mensagens.js`; `lib/contato.js`; rotas `conta/contato` e `admin/usuarios/:id` (ação `contato`).

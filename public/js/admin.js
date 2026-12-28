@@ -1,6 +1,7 @@
 // Área de administração (/admin): resumo, usuários, pagamentos e configuração da assinatura.
 // Entrada com a chave de administração, guardada como segredo ADMIN_KEY na Cloudflare.
-import { api, el, campo, copiar, montar, reais, paraCentavos } from './comum.js';
+import { api, el, campo, copiar, montar, reais, paraCentavos, formatarWhats } from './comum.js';
+import { MOMENTOS, textoMensagem } from './mensagens.js';
 
 let entrou = null; // null: ainda verificando
 let aba = 'resumo';
@@ -19,6 +20,7 @@ let busca = '';
 let filtroUsuarios = 'todos';
 let filtroPagamentos = 'todos';
 let incluirNaoConcluidos = false;
+let tipoMensagem = null; // mensagem escolhida na ficha do usuário (null: a que combina com o momento)
 
 const SITUACAO = {
   teste: ['neutro', 'Em teste'],
@@ -54,7 +56,7 @@ function chaveForte() {
 function botaoCopiar(texto, rotulo) {
   const botao = el('button', {
     class: 'botao claro menor', type: 'button',
-    onclick: async () => { botao.textContent = (await copiar(texto)) ? 'Copiado' : 'Selecione e copie o texto acima'; },
+    onclick: async () => { botao.textContent = (await copiar(typeof texto === 'function' ? texto() : texto)) ? 'Copiado' : 'Selecione e copie o texto acima'; },
   }, rotulo);
   return botao;
 }
@@ -197,7 +199,8 @@ function abaResumo() {
       numero('Teste encerrado', String(u.testeEncerrado), () => irParaUsuarios('teste_encerrado')),
       numero('Plano vencido', String(u.vencida), () => irParaUsuarios('vencida')),
       numero('Suspensos', String(u.bloqueada), () => irParaUsuarios('bloqueada')),
-      numero('Novos em 30 dias', String(u.novos30))
+      numero('Novos em 30 dias', String(u.novos30)),
+      numero('Para chamar', String(u.chamar), () => irParaUsuarios('chamar'), 'Esperam uma mensagem sua')
     ),
     r.estornados30 > 0 && el('div', { class: 'cartao' },
       el('h3', {}, 'Estornos'),
@@ -390,17 +393,66 @@ async function abrirUsuario(id) {
   aba = 'usuarios';
   aberto = id;
   codigo = null;
+  tipoMensagem = null;
   erro = '';
   aviso = '';
   desenhar();
   await agir(async () => {});
 }
 
+const paraChamar = (u) => !!u.momento && !u.contatos[u.momento];
+const noFiltroUsuarios = (u, f) => (f === 'todos' ? true : f === 'chamar' ? paraChamar(u) : f === 'novidades' ? u.novidades : u.situacao === f);
+
 function usuariosFiltrados() {
   const termo = busca.trim().toLowerCase();
+  const numeros = termo.replace(/\D/g, '');
   return (usuarios || []).filter((u) =>
-    (filtroUsuarios === 'todos' || u.situacao === filtroUsuarios) &&
-    (!termo || u.nome.toLowerCase().includes(termo) || u.email.includes(termo) || u.slug.includes(termo))
+    noFiltroUsuarios(u, filtroUsuarios) &&
+    (!termo || u.nome.toLowerCase().includes(termo) || u.email.includes(termo) || u.slug.includes(termo) || (numeros.length > 3 && u.celular.includes(numeros)))
+  );
+}
+
+// Mensagem pronta para o personal: WhatsApp quando há celular, e-mail sempre. O texto pode mudar antes do envio.
+function cartaoMensagem(u) {
+  const tipos = Object.keys(MOMENTOS).filter((t) => t !== 'novidade' || u.novidades);
+  const tipo = tipos.includes(tipoMensagem) ? tipoMensagem : u.momento || (u.novidades ? 'novidade' : 'parado');
+  const enviada = u.contatos[tipo];
+  const texto = el('textarea', { id: 'mensagem', rows: '9', value: textoMensagem(tipo, u, location.origin) });
+  const zap = u.celular && el('a', { class: 'botao menor', target: '_blank', rel: 'noopener' }, 'Enviar pelo WhatsApp');
+  const email = el('a', { class: 'botao menor' + (u.celular ? ' claro' : '') }, 'Enviar por e-mail');
+  const links = () => {
+    if (zap) zap.href = `https://wa.me/${u.celular}?text=${encodeURIComponent(texto.value)}`;
+    email.href = `mailto:${u.email}?subject=${encodeURIComponent(MOMENTOS[tipo].assunto)}&body=${encodeURIComponent(texto.value)}`;
+  };
+  texto.addEventListener('input', links);
+  links();
+  const anotar = (e) => {
+    if (texto.value.includes('[escreva aqui')) {
+      e.preventDefault();
+      texto.focus();
+      erro = '';
+      aviso = '';
+      falta.hidden = false;
+      return;
+    }
+    tipoMensagem = tipo;
+    // Espera o WhatsApp ou o e-mail abrir antes de redesenhar a tela.
+    setTimeout(() => agir(() => api(`admin/usuarios/${u.id}`, 'PUT', { acao: 'contato', tipo }), 'Mensagem anotada como enviada.'), 300);
+  };
+  for (const b of [zap, email]) b && b.addEventListener('click', anotar);
+  const falta = el('p', { class: 'erro', role: 'alert', hidden: true }, 'Escreva a novidade no lugar do texto entre colchetes.');
+  return el('div', { class: 'cartao' },
+    el('h3', {}, 'Falar com o personal'),
+    el('p', { class: 'pequeno suave' }, `${u.celular ? 'Celular: ' + formatarWhats(u.celular) : 'Sem celular cadastrado: a mensagem vai por e-mail'}. ${u.novidades ? 'Aceita novidades e ofertas.' : 'Não autorizou novidades e ofertas: envie só ajuda e avisos da conta.'}`),
+    el('div', { class: 'filtros' }, tipos.map((t) =>
+      el('button', { class: 'filtro', type: 'button', 'aria-pressed': String(t === tipo), onclick: () => { tipoMensagem = t; desenhar(); } }, MOMENTOS[t].nome))),
+    el('div', { class: 'campo' }, el('label', { for: 'mensagem' }, 'Mensagem'), texto),
+    falta,
+    el('div', { class: 'acoes' }, zap, email, botaoCopiar(() => texto.value, 'Copiar')),
+    enviada
+      ? el('p', { class: 'pequeno suave' }, `Enviada em ${dataHoraBR(enviada)}. `,
+        el('button', { class: 'link', type: 'button', style: 'min-height: 0', onclick: () => { tipoMensagem = tipo; agir(() => api(`admin/usuarios/${u.id}`, 'PUT', { acao: 'contato', tipo, desfazer: true }), 'Anotação desfeita.'); } }, 'Não enviei'))
+      : el('p', { class: 'pequeno suave' }, 'Use o WhatsApp e o e-mail do Renova.AI neste aparelho.')
   );
 }
 
@@ -409,15 +461,15 @@ function abaUsuarios() {
   if (aberto) return detalheUsuario();
   const lista = usuariosFiltrados();
   const entrada = el('input', {
-    class: 'campo-busca', type: 'search', placeholder: 'Buscar por nome, e-mail ou link', value: busca, 'aria-label': 'Buscar usuário',
+    class: 'campo-busca', type: 'search', placeholder: 'Buscar por nome, celular, e-mail ou link', value: busca, 'aria-label': 'Buscar usuário',
     oninput: (e) => { busca = e.target.value; desenharMantendoFoco(e.target); },
   });
   return [
     entrada,
     el('div', { class: 'filtros' },
-      [['todos', 'Todos'], ...Object.entries(SITUACAO).map(([k, [, t]]) => [k, t])].map(([id, rotulo]) =>
+      [['todos', 'Todos'], ['chamar', 'Para chamar'], ...Object.entries(SITUACAO).map(([k, [, t]]) => [k, t]), ['novidades', 'Aceitam novidades']].map(([id, rotulo]) =>
         el('button', { class: 'filtro', 'aria-pressed': String(filtroUsuarios === id), onclick: () => { filtroUsuarios = id; desenhar(); } },
-          rotulo + (id === 'todos' ? ` (${usuarios.length})` : ` (${usuarios.filter((u) => u.situacao === id).length})`)))
+          `${rotulo} (${usuarios.filter((u) => noFiltroUsuarios(u, id)).length})`))
     ),
     lista.length
       ? el('div', { class: 'tabela-rolagem' },
@@ -425,7 +477,7 @@ function abaUsuarios() {
             el('thead', {}, el('tr', {}, ['Personal', 'Situação', 'Acesso até', 'Alunos', 'Total pago', 'Criado em'].map((t, i) => el('th', { class: i >= 3 && i <= 4 ? 'num' : null }, t)))),
             el('tbody', {}, lista.map((u) =>
               el('tr', { class: 'clicavel', tabindex: '0', onclick: () => abrirUsuario(u.id), onkeydown: (e) => { if (e.key === 'Enter') abrirUsuario(u.id); } },
-                el('td', {}, el('strong', {}, u.nome), el('br'), el('span', { class: 'pequeno suave' }, u.email)),
+                el('td', {}, el('strong', {}, u.nome), el('br'), el('span', { class: 'pequeno suave' }, u.celular ? formatarWhats(u.celular) : u.email), paraChamar(u) ? [el('br'), el('span', { class: 'pequeno' }, '💬 ' + MOMENTOS[u.momento].nome)] : null),
                 el('td', {}, chip(SITUACAO[u.situacao]), u.plano !== 'teste' && u.situacao !== 'cortesia' ? el('span', { class: 'pequeno suave' }, ' ' + (PLANO[u.plano] || '')) : null),
                 el('td', {}, u.situacao === 'cortesia' ? 'Sem prazo' : dataBR(u.acessoAte)),
                 el('td', { class: 'num' }, String(u.alunos)),
@@ -495,6 +547,7 @@ function detalheUsuario() {
       numero('Conta criada', dataBR(u.criadoEm))
     ),
     codigo && telaCodigo(),
+    cartaoMensagem(u),
     el('div', { class: 'cartao' },
       el('h3', {}, 'Acesso'),
       el('div', { class: 'acoes' },

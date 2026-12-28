@@ -9,6 +9,8 @@ Este documento não contém senhas, tokens, chaves ou dados pessoais.
 | Dado | Titular | Classificação | Onde fica | Proteção |
 |---|---|---|---|---|
 | Nome, e-mail do personal | personal | pessoal | `personais` | acesso só pela sessão do próprio personal |
+| Celular do personal (opcional) | personal | pessoal | `personais.celular` | visto pelo próprio personal e pela administração; apagado com a conta |
+| Autorização para novidades e mensagens já enviadas | personal | pessoal | `personais.novidades_em`, `novidades_retirada_em`, `contatos` | guarda só datas e tipo, nunca o texto enviado |
 | Senha | personal | credencial | `personais.senha_hash` + `senha_sal` | PBKDF2-SHA256, 100 mil iterações, sal aleatório de 16 bytes |
 | Código de recuperação | personal | credencial | `personais.recuperacao_hash` | hash PBKDF2; texto mostrado uma única vez |
 | Chave Pix | personal | pessoal/financeiro | `personais.pix_*` | exposta ao aluno dentro do código Pix (necessário) |
@@ -32,6 +34,7 @@ Este documento não contém senhas, tokens, chaves ou dados pessoais.
 | Base legal e finalidade por dado | Implementado | tabela da `public/privacidade.html` |
 | Consentimento do personal (termos e política), com versão e data | Implementado | RN-41 |
 | Consentimento específico para dado de saúde, com data; retirada | Implementado | RN-34 |
+| Consentimento do personal para novidades e ofertas, separado dos termos, com data e retirada | Implementado | RN-59 |
 | Autorização de uso de imagem (proposta), com retirada | Implementado | rota `propostas/:id/imagem` |
 | Aviso de compartilhamento ao aluno no convite | Implementado | `convite.js` ("Ao continuar, você concorda...") |
 | Acesso e portabilidade (exportação) | Implementado | RN-43 |
