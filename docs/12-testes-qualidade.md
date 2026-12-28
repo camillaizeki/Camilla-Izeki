@@ -13,7 +13,7 @@ MP_SIMULADO=1 node testes/servidor-local.js  # com Mercado Pago simulado
 
 Ferramentas: `node:test` e `node:assert` (nativos do Node 22+), banco `node:sqlite` em memória com a interface do D1 (`testes/banco-falso.js`), Mercado Pago e IA simulados por funções injetadas no `env` (`MP_FETCH`, `AI`, `PUSH_FETCH`). Não há dependências externas.
 
-**Situação atual:** 21 arquivos, **123 testes, todos passando** (dezembro de 2026).
+**Situação atual:** 21 arquivos, **124 testes, todos passando** (dezembro de 2026).
 
 ## 12.2 Tipos de teste existentes
 
@@ -47,7 +47,7 @@ Ferramentas: `node:test` e `node:assert` (nativos do Node 22+), banco `node:sqli
 | `modalidade.test.js` | 2 | personal dos dois jeitos, só online | RF-07, RF-19 · RN-28, RN-33 |
 | `proposta.test.js` | 5 | CPF, condições, modelo, envio→aceite→cadastro, texto próprio | RF-26 · RN-35 |
 | `dados-e-termos.test.js` | 4 | termos, autorizações (saúde, imagem), exportação, CSV | RF-05, RF-25, RF-39 · RN-34, RN-41, RN-43 |
-| `vendas.test.js` | 4 | preços públicos, preços e links da página de vendas, medição coerente com a política | RF-48, RF-49 · RN-54, RN-55 |
+| `vendas.test.js` | 5 | preços públicos, preços e links da página de vendas, medição coerente com a política, entrega dos vídeos por trecho | RF-48, RF-49 · RN-54, RN-55 |
 | `visitas.test.js` | 4 | aba Visitas sem credencial, leitura do Google simulado (JWT, funil, cache), mensagens de erro, contador sem identificação | RF-50 · RN-57 |
 | `exclusao-e-backup.test.js` | 5 | exclusão de conta, cópias (8, sem sessões, SQL, lista, falha) | RF-40, RF-41 · RN-42, RN-45 |
 | `migracao.test.js` | 2 | conversão da primeira versão; versão 2 | RNF-09 |

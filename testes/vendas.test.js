@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { bancoFalso } from './banco-falso.js';
 import { atenderApi } from '../src/api.js';
 import { CONFIG_PADRAO, tabelaPlanos } from '../lib/assinatura.js';
+import { entregarVideo } from '../lib/video.js';
 import { GA4_ID, META_PIXEL_ID } from '../public/js/medicao.js';
 
 const ler = (arquivo) => readFileSync(new URL('../public/' + arquivo, import.meta.url), 'utf8');
@@ -38,7 +39,7 @@ test('links e imagens da página existem', () => {
   for (const [, alvo] of pagina.matchAll(/(?:href|src)="([^"]+)"/g)) {
     if (alvo.startsWith('#')) assert.ok(ids.has(alvo.slice(1)), alvo);
     else if (alvo.startsWith('/') && alvo !== '/') {
-      const caminho = alvo.split('?')[0].slice(1);
+      const caminho = alvo.split('?')[0].slice(1).replace(/^video\/(.+)$/, 'vendas/$1.mp4');
       const arquivo = caminho.includes('.') ? caminho : caminho + '.html';
       assert.ok(existsSync(new URL('../public/' + arquivo, import.meta.url)), alvo);
     }
@@ -58,4 +59,21 @@ test('só dá para ligar a medição com a Política de privacidade atualizada',
     assert.match(politica, /id="medicao"/);
     assert.match(politica, /botaoDeMedicao/);
   }
+});
+
+test('vídeos da página atendem pedidos de trecho, exigidos pelo Safari', async () => {
+  const env = { ASSETS: { fetch: async (p) => (p.url.endsWith('/vendas/teste.mp4') ? new Response('0123456789', { headers: { 'content-type': 'video/mp4' } }) : new Response('', { status: 404 })) } };
+  const pedir = (range, nome = 'teste') => entregarVideo(new Request('https://teste.local/video/' + nome, { headers: range ? { range } : {} }), env, nome);
+  const inteiro = await pedir();
+  assert.equal(inteiro.status, 200);
+  assert.equal(await inteiro.text(), '0123456789');
+  for (const [range, texto, faixa] of [['bytes=0-1', '01', '0-1'], ['bytes=4-', '456789', '4-9'], ['bytes=-3', '789', '7-9'], ['bytes=8-99', '89', '8-9']]) {
+    const r = await pedir(range);
+    assert.equal(r.status, 206);
+    assert.equal(r.headers.get('content-range'), `bytes ${faixa}/10`);
+    assert.equal(await r.text(), texto);
+  }
+  assert.equal((await pedir('bytes=20-')).status, 416);
+  assert.equal((await pedir(null, 'outro')).status, 404);
+  assert.equal((await pedir(null, '../painel')).status, 404);
 });

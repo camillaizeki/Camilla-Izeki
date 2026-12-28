@@ -4,6 +4,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { bancoFalso } from './banco-falso.js';
 import { atenderApi } from '../src/api.js';
+import { entregarVideo } from '../lib/video.js';
 
 const env = {
   DB: bancoFalso(),
@@ -74,6 +75,12 @@ http
         const corpo = Buffer.concat(partes);
         const request = new Request(url, { method: req.method, headers: req.headers, body: corpo.length ? corpo : undefined });
         const r = await atenderApi(request, env, url.pathname.slice(5).split('/'));
+        res.writeHead(r.status, Object.fromEntries(r.headers));
+        return res.end(Buffer.from(await r.arrayBuffer()));
+      }
+      if (url.pathname.startsWith('/video/')) {
+        const ASSETS = { fetch: async (p) => new Response(await readFile(new URL('../public' + new URL(p.url).pathname, import.meta.url)), { headers: { 'content-type': 'video/mp4' } }) };
+        const r = await entregarVideo(new Request(url, { headers: req.headers }), { ASSETS }, url.pathname.slice(7));
         res.writeHead(r.status, Object.fromEntries(r.headers));
         return res.end(Buffer.from(await r.arrayBuffer()));
       }

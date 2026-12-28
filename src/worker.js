@@ -3,6 +3,7 @@
 import { atenderApi } from './api.js';
 import { entregarPagina } from '../lib/pagina.js';
 import { avisosDoDia } from '../lib/avisos.js';
+import { entregarVideo } from '../lib/video.js';
 import { fazerBackup } from '../lib/backup.js';
 
 // wrangler.jsonc. Na Cloudflare, os dias da semana vão de 1 (domingo) a 7; SUN evita confusão.
@@ -32,6 +33,7 @@ export default {
 
     // Endereços bonitos: /c/<link do personal>, /a/<código do aluno> e /p/<código da proposta>
     if (request.method === 'GET' && partes.length === 2) {
+      if (partes[0] === 'video') return entregarVideo(request, env, partes[1]);
       if (partes[0] === 'c') return entregarPagina({ request, env }, '/convite');
       if (partes[0] === 'a') return entregarPagina({ request, env }, '/aluno');
       if (partes[0] === 'p') return entregarPagina({ request, env }, '/proposta');

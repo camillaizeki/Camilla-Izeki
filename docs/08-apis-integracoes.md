@@ -213,6 +213,7 @@ O app ignora o conteúdo e consulta `GET /v1/payments/1234567890`. Tipos aceitos
 |---|---|
 | `GET /c/:slug`, `/a/:token`, `/p/:token` | entregam `convite.html`, `aluno.html`, `proposta.html` |
 | `GET /insta` | link curto do perfil do Instagram: redireciona (302) para `/?utm_source=instagram&utm_medium=bio&utm_content=bio` |
+| `GET /video/:nome` | vídeo da página de vendas (`public/vendas/<nome>.mp4`), com suporte a pedidos de trecho (`Range` → 206), que o Safari exige |
 | `POST /comprovante` | alvo do compartilhamento do Android; sem service worker, redireciona (303) para `/painel?comprovante=reenviar` |
 | `/painel?criar=1` | abre o painel no formulário de criar conta |
 | `/painel?plano=<mensal\|trimestral\|semestral\|anual>` | depois de criar a conta ou entrar, mostra os planos com esse já escolhido |
