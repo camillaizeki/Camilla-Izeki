@@ -71,7 +71,7 @@ function atualizarInstalacao() {
 iniciarInstalacao(atualizarInstalacao);
 atualizarInstalacao();
 // Quem veio do Instagram pelo botão "Abrir no Chrome" continua do mesmo ponto.
-if (new URLSearchParams(location.search).has('instalar')) document.getElementById('instalar').scrollIntoView();
+if (new URLSearchParams(location.search).has('instalar')) (acao.hidden ? document.getElementById('instalar') : acao).scrollIntoView({ block: acao.hidden ? 'start' : 'center' });
 botaoInstalar.addEventListener('click', async () => {
   if (await instalarAgora()) return;
   // O navegador não ofereceu o pedido: mostra o caminho pelo menu.
