@@ -280,6 +280,69 @@ async function agir(funcao) {
   mostrarErro();
 }
 
+// ---------- Celular e novidades ----------
+
+const campoCelular = (valor, dica = 'Para a gente te ajudar pelo WhatsApp quando precisar.') => {
+  const caixa = campo('Seu celular (opcional)', { id: 'celular', name: 'celular', type: 'tel', inputmode: 'tel', autocomplete: 'tel-national', placeholder: '(62) 900000000', value: formatarWhats(valor) }, 'input', dica);
+  mascararWhats(caixa.querySelector('input'));
+  return caixa;
+};
+const marcaNovidades = (marcada) => el('label', { class: 'marca' },
+  el('input', { type: 'checkbox', name: 'novidades', checked: !!marcada }),
+  el('span', { class: 'pequeno' }, 'Quero receber novidades e ofertas do Renova.AI por WhatsApp ou e-mail. (opcional)'));
+
+// Contas criadas antes deste campo: o app pede uma vez. Depois disso, fica só na aba Conta.
+function cartaoPedirCelular() {
+  if (!dados.personal.pedirCelular) return null;
+  return el('form', {
+    class: 'cartao',
+    onsubmit: (e) => {
+      e.preventDefault();
+      const f = e.target;
+      agir(() => api('conta/contato', 'PUT', { celular: f.celular.value, novidades: f.novidades.checked }));
+    },
+  },
+    el('h3', {}, 'Qual é o seu celular?'),
+    campoCelular(''),
+    marcaNovidades(dados.personal.novidades),
+    el('button', { class: 'botao menor', type: 'submit' }, 'Salvar'),
+    el('button', { class: 'link', type: 'button', style: 'align-self: center', onclick: () => agir(() => api('conta/contato', 'PUT', {})) }, 'Agora não')
+  );
+}
+
+// Durante o teste: o que falta para o app começar a ajudar. Some quando os passos terminam ou o personal esconde.
+const chavePassos = () => 'renova-passos-escondidos-' + dados.personal.slug;
+function cartaoPassos() {
+  const s = dados.passos;
+  if (dados.personal.assinatura.situacao !== 'teste' || lerLocal(chavePassos(), false)) return null;
+  const temAlunos = s.alunos >= s.meta;
+  if (temAlunos && s.baixa) return null;
+  const passo = (feito, titulo, texto, ...acoes) => el('li', { class: 'passo' + (feito ? ' feito' : '') },
+    el('span', { class: 'passo-marca', 'aria-hidden': 'true' }, feito ? icone('check', { tamanho: 16, traco: 3 }) : null),
+    el('div', { class: 'coluna', style: 'gap: 6px' },
+      el('strong', {}, titulo, feito && el('span', { class: 'so-leitor' }, ' (feito)')),
+      !feito && el('p', { class: 'pequeno suave' }, texto),
+      !feito && acoes.length > 0 && el('div', { class: 'acoes' }, acoes)
+    )
+  );
+  const copiarConvite = el('button', {
+    class: 'botao menor', type: 'button',
+    onclick: async () => { copiarConvite.textContent = (await copiar(linkConvite())) ? 'Link copiado' : 'Copie na aba Novos'; },
+  }, 'Copiar convite');
+  return el('div', { class: 'cartao' },
+    el('div', { class: 'linha entre' }, el('h3', {}, 'Primeiros passos'), el('span', { class: 'chip lima' }, `${1 + temAlunos + s.baixa} de 3`)),
+    el('ol', { class: 'passo-lista' },
+      passo(true, 'Diga como você atende'),
+      passo(temAlunos, `Cadastre ${s.meta} alunos`, `Você tem ${s.alunos}. Mande o convite e eles se cadastram sozinhos, ou cadastre você mesmo.`,
+        copiarConvite,
+        el('button', { class: 'botao claro menor', type: 'button', onclick: () => abrirFormulario(null) }, 'Cadastrar aluno')),
+      passo(s.baixa, 'Dê baixa no primeiro pagamento', 'Toque em "Marcar como pago" no aluno ou leia o comprovante do Pix.',
+        s.alunos > 0 && el('button', { class: 'botao claro menor', type: 'button', onclick: () => irParaAlunos('todos') }, 'Ir para Alunos'))
+    ),
+    el('button', { class: 'link', type: 'button', style: 'align-self: center', onclick: () => { gravarLocal(chavePassos(), true); desenhar(); } }, 'Esconder')
+  );
+}
+
 // ---------- Entrar / criar conta ----------
 
 function telaConta() {
@@ -290,10 +353,10 @@ function telaConta() {
     const f = evento.target;
     erro = '';
     contaExistente = false;
-    contaDigitada = { email: f.email.value, ...(criando && { nome: f.nome.value, slug: f.slug.value, aceite: f.aceite.checked }) };
+    contaDigitada = { email: f.email.value, ...(criando && { nome: f.nome.value, slug: f.slug.value, aceite: f.aceite.checked, celular: f.celular.value, novidades: f.novidades.checked }) };
     try {
       if (criando) {
-        const r = await api('conta/criar', 'POST', { nome: f.nome.value, email: f.email.value, senha: f.senha.value, slug: f.slug.value, aceiteTermos: f.aceite.checked });
+        const r = await api('conta/criar', 'POST', { nome: f.nome.value, email: f.email.value, senha: f.senha.value, slug: f.slug.value, aceiteTermos: f.aceite.checked, celular: f.celular.value, novidades: f.novidades.checked });
         codigoNovo = r.codigo;
         aba = 'conta';
         registrarConversao('cadastro');
@@ -366,6 +429,7 @@ function telaConta() {
     el('form', { class: 'coluna', style: 'gap: 14px', onsubmit: enviar },
       criando && el('div', { class: 'campo' }, el('label', { for: 'nome' }, 'Seu nome'), nome),
       campo('E-mail', { id: 'email', name: 'email', type: 'email', required: true, autocomplete: 'email', value: contaDigitada.email || '' }),
+      criando && campoCelular(contaDigitada.celular, 'Para a gente te ajudar no começo, pelo WhatsApp.'),
       esqueci && campo('Código de recuperação', { id: 'codigo', name: 'codigo', type: 'text', required: true, autocapitalize: 'characters', autocomplete: 'off', placeholder: 'XXXX-XXXX-XXXX' }),
       campo(rotuloSenha, {
         id: 'senha', name: 'senha', type: 'password', required: true, minlength: '8',
@@ -383,6 +447,7 @@ function telaConta() {
           el('a', { href: '/termos', target: '_blank', rel: 'noopener' }, 'Termos de uso'), ' e a ',
           el('a', { href: '/privacidade', target: '_blank', rel: 'noopener' }, 'Política de privacidade'), '.')
       ),
+      criando && marcaNovidades(contaDigitada.novidades),
       erro && el('p', { class: 'erro', role: 'alert' }, erro),
       el('button', { class: 'botao', type: 'submit' }, criando ? 'Criar conta' : esqueci ? 'Salvar senha nova' : 'Entrar')
     ),
@@ -3376,6 +3441,7 @@ function abaConta() {
             nome: f.nome.value, pixTipo: tipo.value, pixChave: f.pixChave.value, pixNome: f.pixNome.value, pixCidade: f.pixCidade.value,
             tom: tom.value,
           });
+          await api('conta/contato', 'PUT', { celular: f.celular.value, novidades: f.novidades.checked });
           await carregar();
           salvo = true;
         } catch (err) {
@@ -3396,6 +3462,8 @@ function abaConta() {
       el('h2', {}, 'Você'),
       campo('Seu nome', { id: 'nome', name: 'nome', type: 'text', required: true, value: p.nome }),
       el('p', { class: 'pequeno suave' }, 'E-mail: ' + p.email),
+      campoCelular(p.celular),
+      marcaNovidades(p.novidades),
       erro && !apagarAberto && el('p', { class: 'erro', role: 'alert' }, erro),
       el('p', { class: 'aviso', id: 'salvo', hidden: true }, 'Dados salvos.'),
       botao
@@ -3526,6 +3594,8 @@ function desenhar() {
     ),
     avisoPagamento(msgPagamento),
     aba === 'inicio' && cartaoAniversario(), // primeiro da tela, acima de qualquer outro aviso
+    aba === 'inicio' && cartaoPassos(),
+    aba === 'inicio' && cartaoPedirCelular(),
     aba === 'inicio' && avisoPlano(),
     aba !== 'inicio' && faixaAniversario(),
     aba !== 'conta' && avisoInstalar(),

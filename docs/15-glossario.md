@@ -45,6 +45,7 @@
 | **Teste grátis** | 7 dias iniciais sem pagar | RN-37 |
 | **Renovação automática** | Cobrança recorrente no cartão do personal | RN-39 |
 | **Cortesia** | Acesso liberado pela administração, sem prazo | F21 |
+| **Momento do contato** | Situação do personal que define a mensagem sugerida à administração | F28 |
 | **Painel travado** | Teste ou plano vencido: o painel mostra os planos | RN-38 |
 | **Estorno / contestação** | Devolução total ou chargeback de um pagamento da assinatura | RN-40 |
 | **Pagador lembrado** | "Maria paga pelo Lucas" | RN-47 |

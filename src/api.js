@@ -7,6 +7,7 @@ import {
   lerConfig, validarConfig, valorCobrado, tabelaPlanos, inicioDoTeste, estenderAcesso, situacaoDoAcesso, temAcesso, somarMeses,
   assinaturaPublica, statusDoMP, mesBR, PLANOS, METODOS, MESES_DO_PLANO, parcelasDoPlano,
 } from '../lib/assinatura.js';
+import { TIPOS_CONTATO, META_ALUNOS, aceitaNovidades, lerContatos, momentoDoContato } from '../lib/contato.js';
 import {
   chamarMP, mpConfigurado, montarPreferencia, montarPix, dadosDoPix, montarRecorrente, statusRecorrenteDoMP, linkDoCheckout, avisoAutentico, ErroMP,
 } from '../lib/mercadopago.js';
@@ -219,6 +220,9 @@ function personalPublico(p) {
     proposta: lerModelo(p.proposta), // modelo da proposta (null: ainda não preencheu)
     assinatura: assinaturaPublica(p),
     termosPendentes: p.termos_versao !== VERSAO_TERMOS, // precisa aceitar a versão em vigor
+    celular: p.celular || '',
+    novidades: aceitaNovidades(p),
+    pedirCelular: !p.celular && !p.celular_pedido_em, // contas criadas antes do campo: o app pede uma vez
   };
 }
 
@@ -338,6 +342,16 @@ function normalizarWhats(valor) {
   if (digitos.length === 10 || digitos.length === 11) digitos = '55' + digitos;
   if (digitos.length < 12 || digitos.length > 13) throw new Falha('Confira o WhatsApp, com DDD.');
   return digitos;
+}
+
+// Celular do personal: opcional (vazio vira null).
+function lerCelular(valor) {
+  if (!String(valor ?? '').trim()) return null;
+  try {
+    return normalizarWhats(valor);
+  } catch {
+    throw new Falha('Confira o celular, com DDD.');
+  }
 }
 
 function dataValida(valor, nomeCampo) {
@@ -605,6 +619,7 @@ async function rotear(request, env, partes) {
       throw new Falha('O link pode ter letras, números e hífen, com 3 a 30 caracteres.');
     }
     if (d.aceiteTermos !== true) throw new Falha('Para criar a conta, aceite os Termos de uso e a Política de privacidade.');
+    const celular = lerCelular(d.celular);
     const existe = await db.prepare('SELECT email, slug FROM personais WHERE email = ? OR slug = ? ORDER BY email = ? DESC').bind(email, slug, email).first();
     // contaExiste: o painel troca o cadastro pela tela de entrar.
     if (existe?.email === email) throw new Falha('Já existe uma conta com esse e-mail.', 400, { contaExiste: true });
@@ -614,9 +629,10 @@ async function rotear(request, env, partes) {
     const criacao = new Date();
     const r = await db
       .prepare(
-        "INSERT INTO personais (slug, nome, email, senha_hash, senha_sal, criado_em, plano, acesso_ate, termos_versao, termos_aceitos_em) VALUES (?, ?, ?, ?, ?, ?, 'teste', ?, ?, ?)"
+        "INSERT INTO personais (slug, nome, email, senha_hash, senha_sal, criado_em, plano, acesso_ate, termos_versao, termos_aceitos_em, celular, celular_pedido_em, novidades_em) VALUES (?, ?, ?, ?, ?, ?, 'teste', ?, ?, ?, ?, ?, ?)"
       )
-      .bind(slug, nome, email, hash, sal, criacao.toISOString(), inicioDoTeste(criacao, await configDoApp(db)), VERSAO_TERMOS, criacao.toISOString())
+      .bind(slug, nome, email, hash, sal, criacao.toISOString(), inicioDoTeste(criacao, await configDoApp(db)), VERSAO_TERMOS, criacao.toISOString(),
+        celular, criacao.toISOString(), d.novidades === true ? criacao.toISOString() : null)
       .run();
     const id = r.meta.last_row_id;
     await db.batch(FRASES_PADRAO.map((f) => db.prepare("INSERT INTO frases (personal_id, texto, origem) VALUES (?, ?, 'padrao')").bind(id, f)));
@@ -660,6 +676,22 @@ async function rotear(request, env, partes) {
     const em = new Date().toISOString();
     await db.prepare('UPDATE personais SET termos_versao = ?, termos_aceitos_em = ? WHERE id = ?').bind(VERSAO_TERMOS, em, p.id).run();
     return json({ versao: VERSAO_TERMOS, aceitosEm: em });
+  }
+
+  // Celular e autorização para novidades e ofertas. Sem dados, só anota que o pedido já foi visto.
+  if (a === 'conta' && b === 'contato' && metodo === 'PUT') {
+    const p = await personalLogado(request, db, { livre: true });
+    const d = await corpo(request);
+    const em = new Date().toISOString();
+    const celular = d.celular === undefined ? p.celular : lerCelular(d.celular);
+    let { novidades_em: autorizou, novidades_retirada_em: retirou } = p;
+    if (d.novidades === true && !aceitaNovidades(p)) [autorizou, retirou] = [em, null];
+    if (d.novidades === false && aceitaNovidades(p)) retirou = em;
+    await db
+      .prepare('UPDATE personais SET celular = ?, celular_pedido_em = COALESCE(celular_pedido_em, ?), novidades_em = ?, novidades_retirada_em = ? WHERE id = ?')
+      .bind(celular, em, autorizou, retirou, p.id)
+      .run();
+    return json({ celular: celular || '', novidades: !!autorizou && !retirou });
   }
 
   // O personal apaga a própria conta: cancela a renovação automática e apaga ele e os alunos de vez.
@@ -1016,6 +1048,12 @@ async function rotear(request, env, partes) {
       personal: personalPublico(p),
       hoje: dataISO(hoje),
       mesAtual: rotuloMes(chaveMes(hoje.ano, hoje.mes)),
+      // Primeiros passos do teste: alunos ativos e a primeira baixa.
+      passos: {
+        meta: META_ALUNOS,
+        alunos: alunos.filter((al) => al.status === 'ativo').length,
+        baixa: pags.some((g) => g.status === 'confirmado') || pacs.length > 0,
+      },
       resumo,
       financeiro: {
         meses: serieMensal(recebimentos, hoje, 12, mesesFuturos(todos, hoje)).map((m) =>
@@ -2127,6 +2165,10 @@ async function listarUsuarios(db, id = null) {
   const r = await db
     .prepare(
       'SELECT p.id, p.nome, p.email, p.slug, p.criado_em, p.plano, p.acesso_ate, p.cortesia, p.bloqueado, ' +
+        'p.celular, p.novidades_em, p.novidades_retirada_em, p.contatos, ' +
+        "(SELECT COUNT(*) FROM alunos al WHERE al.personal_id = p.id AND al.status = 'ativo') AS ativos, " +
+        "((SELECT COUNT(*) FROM pagamentos g JOIN alunos al ON al.id = g.aluno_id WHERE al.personal_id = p.id AND g.status = 'confirmado') + " +
+        '(SELECT COUNT(*) FROM pacotes k JOIN alunos al ON al.id = k.aluno_id WHERE al.personal_id = p.id)) AS baixas, ' +
         "(SELECT COUNT(*) FROM alunos al WHERE al.personal_id = p.id AND al.status != 'inativo') AS alunos, " +
         "(SELECT COALESCE(SUM(g.valor), 0) FROM assinatura_pagamentos g WHERE g.personal_id = p.id AND g.status = 'aprovado') AS total_pago, " +
         "(SELECT MAX(g.aprovado_em) FROM assinatura_pagamentos g WHERE g.personal_id = p.id AND g.status = 'aprovado') AS ultimo_pagamento, " +
@@ -2141,6 +2183,11 @@ async function listarUsuarios(db, id = null) {
     id: u.id,
     nome: u.nome,
     email: u.email,
+    celular: u.celular || '',
+    novidades: aceitaNovidades(u),
+    ativos: u.ativos,
+    contatos: lerContatos(u.contatos), // { tipo: data do envio }
+    momento: momentoDoContato(u, { alunos: u.ativos, baixas: u.baixas }, agora),
     slug: u.slug,
     criadoEm: u.criado_em,
     alunos: u.alunos,
@@ -2186,6 +2233,7 @@ async function resumoAdmin(env, db, config) {
       vencida: conta('vencida'),
       bloqueada: conta('bloqueada'),
       novos30: usuarios.filter((u) => u.criadoEm >= limite30).length,
+      chamar: usuarios.filter((u) => u.momento && !u.contatos[u.momento]).length, // esperam uma mensagem
       pagantes,
     },
     assinantes: { mensais, anuais, porPlano, renovacaoAutomatica: ativos.filter((u) => u.renovacao === 'ativa').length },
@@ -2317,6 +2365,14 @@ async function rotasAdmin(request, env, db, [b, c, d4]) {
         await db.prepare('UPDATE personais SET cortesia = ? WHERE id = ?').bind(d.ativa ? 1 : 0, u.id).run();
       } else if (d.acao === 'bloquear') {
         await db.prepare('UPDATE personais SET bloqueado = ? WHERE id = ?').bind(d.ativo ? 1 : 0, u.id).run();
+      } else if (d.acao === 'contato') {
+        // A administração abriu o WhatsApp ou o e-mail com a mensagem pronta (ou desfez a anotação).
+        if (!TIPOS_CONTATO.includes(d.tipo)) throw new Falha('Mensagem desconhecida.');
+        if (d.tipo === 'novidade' && !d.desfazer && !aceitaNovidades(u)) throw new Falha('Este personal não autorizou receber novidades e ofertas.');
+        const contatos = lerContatos(u.contatos);
+        if (d.desfazer) delete contatos[d.tipo];
+        else contatos[d.tipo] = agora.toISOString();
+        await db.prepare('UPDATE personais SET contatos = ? WHERE id = ?').bind(JSON.stringify(contatos), u.id).run();
       } else if (d.acao === 'cancelarRenovacao') {
         const rec = await recorrenteAtual(db, u.id);
         if (!rec) throw new Falha('Este usuário não tem renovação automática ativa.');
