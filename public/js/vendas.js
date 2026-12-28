@@ -30,6 +30,23 @@ if (ehIOS || ehAndroid) {
   passos(outro).open = false;
 }
 const acao = document.getElementById('instalar-acao');
+// Aviso no topo: quem chega pelo Instagram não encontra a opção de instalar, então ele diz o próximo passo daquele aparelho.
+const faixa = document.getElementById('faixa-instalar');
+let faixaFechada = false; // vale só para esta visita: a faixa volta sempre que a página é aberta
+function mostrarFaixa() {
+  const caso = (ehIOS ? 'iphone' : 'android') + (dentroDeApp ? '-rede' : '');
+  faixa.hidden = instalado() || faixaFechada || !(ehIOS || ehAndroid);
+  faixa.querySelectorAll('[data-caso]').forEach((p) => { p.hidden = p.dataset.caso !== caso; });
+  document.getElementById('faixa-chrome').href = linkChrome('/?instalar');
+}
+document.getElementById('faixa-fechar').addEventListener('click', () => {
+  faixaFechada = true;
+  mostrarFaixa();
+});
+document.getElementById('faixa-botao').addEventListener('click', async () => {
+  // Sem o pedido do navegador, leva ao passo a passo.
+  if (!(await instalarAgora())) document.getElementById('instalar').scrollIntoView();
+});
 const botaoInstalar = document.getElementById('botao-instalar');
 let instalavel = false;
 function mostrarInstalacao() {
@@ -42,8 +59,12 @@ function mostrarInstalacao() {
   document.getElementById('aviso-navegador').hidden = !(noAppDeRede && ehIOS);
 }
 window.addEventListener('beforeinstallprompt', () => { instalavel = true; });
-iniciarInstalacao(mostrarInstalacao);
-mostrarInstalacao();
+function atualizarInstalacao() {
+  mostrarInstalacao();
+  mostrarFaixa();
+}
+iniciarInstalacao(atualizarInstalacao);
+atualizarInstalacao();
 // Quem veio do Instagram pelo botão "Abrir no Chrome" continua do mesmo ponto.
 if (new URLSearchParams(location.search).has('instalar')) document.getElementById('instalar').scrollIntoView();
 botaoInstalar.addEventListener('click', async () => {

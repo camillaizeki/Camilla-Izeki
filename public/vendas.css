@@ -49,6 +49,16 @@ main > section { padding-block: clamp(64px, 11vw, 116px); }
 .topo nav a, .entrar { display: inline-flex; align-items: center; min-height: 44px; color: var(--tinta); font-size: 16px; font-weight: 600; text-decoration: none; }
 .topo nav a:hover, .entrar:hover { text-decoration: underline; }
 
+/* Aviso no topo, só no celular e enquanto o app não está instalado: como pôr o ícone na tela */
+.faixa-instalar { background: var(--teal-claro); border-bottom: 1px solid var(--linha); }
+.faixa-instalar .faixa { display: flex; align-items: center; gap: 12px; padding-block: 10px; }
+.faixa-instalar img { flex: none; border-radius: 10px; }
+.faixa-instalar-texto { flex: 1; font-size: 15px; line-height: 1.4; }
+.faixa-instalar-texto strong { display: block; font-family: var(--titulo); }
+.faixa-instalar-texto .tecla { letter-spacing: 1px; }
+.faixa-instalar-texto a, .faixa-instalar-texto button { display: inline-flex; align-items: center; min-height: 32px; padding: 0; border: 0; background: none; color: var(--teal-forte); font: 700 15px/1.2 Inter, system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.faixa-instalar-fechar { flex: none; width: 44px; height: 44px; margin-right: -12px; border: 0; background: none; color: var(--tinta); font: 400 26px/1 Inter, system-ui, sans-serif; cursor: pointer; }
+
 /* Abertura */
 main > .abertura { background: var(--teal); padding-block: 22px 0; overflow: hidden; }
 .abertura .faixa { display: grid; gap: 34px; }

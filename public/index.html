@@ -40,6 +40,19 @@
   </div>
 </header>
 
+<aside class="faixa-instalar" id="faixa-instalar" aria-label="Colocar o ícone no celular" hidden>
+  <div class="faixa">
+    <img src="/icones/icone-192.png" alt="" width="40" height="40">
+    <div class="faixa-instalar-texto">
+      <p data-caso="iphone-rede" hidden><strong>Quer o ícone no celular?</strong> Toque em <b class="tecla">•••</b> no canto da tela e escolha abrir no navegador.</p>
+      <p data-caso="iphone" hidden><strong>Quer o ícone no celular?</strong> Toque em <b>Compartilhar</b> e em <b>Adicionar à Tela de Início</b>. <a href="#instalar">Ver como</a></p>
+      <p data-caso="android" hidden><strong>Quer o ícone no celular?</strong> <button type="button" id="faixa-botao" data-evento="instalar" data-local="faixa_topo">Instalar o app</button></p>
+      <p data-caso="android-rede" hidden><strong>Quer o ícone no celular?</strong> <a id="faixa-chrome" href="/" data-evento="instalar" data-local="faixa_topo">Instalar pelo Chrome</a></p>
+    </div>
+    <button class="faixa-instalar-fechar" type="button" id="faixa-fechar" aria-label="Fechar este aviso">×</button>
+  </div>
+</aside>
+
 <main id="conteudo">
 
 <section class="abertura">

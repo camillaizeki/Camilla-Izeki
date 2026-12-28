@@ -94,3 +94,4 @@ Documentação integrada de negócio, requisitos, arquitetura e operação do **
 | 27/12/2026 | Página de vendas no celular: a tela da abertura aparece até o cartão das mensalidades, sem corte no meio (F27) |
 | 27/12/2026 | Página de vendas: a abertura passa a dizer que funciona "sem baixar nada da loja de aplicativos" (F27) |
 | 27/12/2026 | Criar conta: o campo do link de convite não mostra mais o "/c/"; o endereço completo aparece logo abaixo, sem partir o nome (F01) |
+| 27/12/2026 | Página de vendas no celular: faixa no topo explica como pôr o ícone na tela, conforme o aparelho e o navegador, com opção de fechar só naquela visita (F27, RN-56) |
