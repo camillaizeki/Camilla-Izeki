@@ -37,6 +37,10 @@ function mostrarFaixa() {
   const caso = (ehIOS ? 'iphone' : 'android') + (dentroDeApp ? '-rede' : '');
   faixa.hidden = instalado() || faixaFechada || !(ehIOS || ehAndroid);
   faixa.querySelectorAll('[data-caso]').forEach((p) => { p.hidden = p.dataset.caso !== caso; });
+  // No Instagram do iPhone os três pontinhos ficam no alto, à direita; em outras redes o lugar muda.
+  if (ehIOS && /Instagram/i.test(navigator.userAgent)) {
+    ['faixa-onde', 'aviso-onde'].forEach((id) => { document.getElementById(id).textContent = 'no canto superior direito do celular'; });
+  }
   document.getElementById('faixa-chrome').href = linkChrome('/?instalar');
 }
 document.getElementById('faixa-fechar').addEventListener('click', () => {

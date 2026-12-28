@@ -44,7 +44,13 @@
   <div class="faixa">
     <img src="/icones/icone-192.png" alt="" width="40" height="40">
     <div class="faixa-instalar-texto">
-      <p data-caso="iphone-rede" hidden><strong>Quer o ícone no celular?</strong> Toque em <b class="tecla">•••</b> no canto da tela e escolha abrir no navegador.</p>
+      <div data-caso="iphone-rede" hidden>
+        <strong>Quer o ícone no celular?</strong>
+        <ol>
+          <li>Toque nos <b class="tecla">•••</b> <span id="faixa-onde">no canto da tela</span></li>
+          <li>Escolha <b>abrir no navegador</b></li>
+        </ol>
+      </div>
       <p data-caso="iphone" hidden><strong>Quer o ícone no celular?</strong> Toque em <b>Compartilhar</b> e em <b>Adicionar à Tela de Início</b>. <a href="#instalar">Ver como</a></p>
       <p data-caso="android" hidden><strong>Quer o ícone no celular?</strong> <button type="button" id="faixa-botao" data-evento="instalar" data-local="faixa_topo">Instalar o app</button></p>
       <p data-caso="android-rede" hidden><strong>Quer o ícone no celular?</strong> <a id="faixa-chrome" href="/" data-evento="instalar" data-local="faixa_topo">Instalar pelo Chrome</a></p>
@@ -188,7 +194,7 @@
     <div class="instalar-acao" id="instalar-acao" hidden>
       <button class="botao" type="button" id="botao-instalar" data-evento="instalar" data-local="instalar">Instalar o app agora</button>
       <a class="botao" id="abrir-chrome" href="/" hidden data-evento="instalar" data-local="abrir_chrome">Abrir no Chrome para instalar</a>
-      <p class="nota" id="aviso-navegador" hidden>O navegador do Instagram e de outras redes não deixa instalar. Toque em <b>⋯</b> no canto da tela, escolha abrir no navegador e siga os passos abaixo.</p>
+      <p class="nota" id="aviso-navegador" hidden>O navegador do Instagram e de outras redes não deixa instalar. Toque em <b>⋯</b> <span id="aviso-onde">no canto da tela</span>, escolha abrir no navegador e siga os passos abaixo.</p>
     </div>
     <div class="aparelhos" id="aparelhos">
       <details data-aparelho="iphone" open>
