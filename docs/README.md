@@ -99,3 +99,5 @@ Documentação integrada de negócio, requisitos, arquitetura e operação do **
 | 27/12/2026 | Página de vendas: vídeos sem som de iPhone e Android no lugar do passo a passo desenhado, entregues por `/video/:nome` (F27, 07 §7.13, 08) |
 | 28/12/2026 | Celular opcional e autorização para novidades no cadastro e na Conta; mensagens prontas aos personais na administração, por WhatsApp ou e-mail; cartão Primeiros passos no teste; Política de privacidade atualizada; banco na versão 17 (F28, RF-52 a RF-54, RN-59 a RN-61) |
 | 28/12/2026 | Página de vendas: texto da abertura resumido em duas frases, mantendo "como mensagem automática do aplicativo" (F27) |
+| 28/12/2026 | Página de vendas: vídeos de instalar refeitos começando no próprio site (Safari e Chrome), sem citar o Instagram; quem está no navegador do Instagram segue orientado pela faixa do topo e pelo aviso da seção (F27) |
+| 28/12/2026 | Página de vendas: título da seção de instalar passa a "Um app completo que não ocupa memória"; a resposta das perguntas frequentes segue "Quase nada" (F27) |
