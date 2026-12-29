@@ -45,7 +45,7 @@ const hoje = dataISO(h);
 
 test('"Voltar a cobrar" um mês em pausa: o mês passa a ser cobrado e não volta sozinho para pausa', async () => {
   const { c } = await preparar();
-  const { corpo } = await c.chamar('alunos', 'POST', { nome: 'Carla Dias', whatsapp: '62999990001', modo: 'mensal', valor: 20000, diaVenc: 28 });
+  const { corpo } = await c.chamar('alunos', 'POST', { nome: 'Carla Dias', whatsapp: '62999990001', modo: 'mensal', valor: 20000, diaVenc: 31 }); // último dia do mês: nunca está atrasado, seja qual for o dia do teste
   await c.chamar(`alunos/${corpo.id}/pausas`, 'POST', { inicio: `${mesAtual}-01`, fim: null, cobrar: false });
   const mes = async () => (await c.chamar(`alunos/${corpo.id}/mensalidades`)).corpo.mensalidades.find((m) => m.mes === mesAtual);
   assert.equal((await mes()).situacao, 'pausado');

@@ -417,21 +417,24 @@ function cartaoMensagem(u) {
   const tipos = Object.keys(MOMENTOS).filter((t) => t !== 'novidade' || u.novidades);
   const tipo = tipos.includes(tipoMensagem) ? tipoMensagem : u.momento || (u.novidades ? 'novidade' : 'parado');
   const enviada = u.contatos[tipo];
-  const texto = el('textarea', { id: 'mensagem', rows: '9', value: textoMensagem(tipo, u, location.origin) });
+  const pronto = textoMensagem(tipo, u, location.origin);
+  const texto = el('textarea', { id: 'mensagem', rows: '9', value: pronto });
   const zap = u.celular && el('a', { class: 'botao menor', target: '_blank', rel: 'noopener' }, 'Enviar pelo WhatsApp');
   const email = el('a', { class: 'botao menor' + (u.celular ? ' claro' : '') }, 'Enviar por e-mail');
   const links = () => {
     if (zap) zap.href = `https://wa.me/${u.celular}?text=${encodeURIComponent(texto.value)}`;
     email.href = `mailto:${u.email}?subject=${encodeURIComponent(MOMENTOS[tipo].assunto)}&body=${encodeURIComponent(texto.value)}`;
   };
-  texto.addEventListener('input', links);
+  texto.addEventListener('input', () => { links(); falta.hidden = true; });
   links();
   const anotar = (e) => {
-    if (texto.value.includes('[escreva aqui')) {
+    const vazia = !texto.value.trim() || (tipo === 'livre' && texto.value.trim() === pronto.trim());
+    if (vazia || texto.value.includes('[escreva aqui')) {
       e.preventDefault();
       texto.focus();
       erro = '';
       aviso = '';
+      falta.textContent = vazia ? 'Escreva a mensagem antes de enviar.' : 'Escreva a novidade no lugar do texto entre colchetes.';
       falta.hidden = false;
       return;
     }
@@ -440,7 +443,7 @@ function cartaoMensagem(u) {
     setTimeout(() => agir(() => api(`admin/usuarios/${u.id}`, 'PUT', { acao: 'contato', tipo }), 'Mensagem anotada como enviada.'), 300);
   };
   for (const b of [zap, email]) b && b.addEventListener('click', anotar);
-  const falta = el('p', { class: 'erro', role: 'alert', hidden: true }, 'Escreva a novidade no lugar do texto entre colchetes.');
+  const falta = el('p', { class: 'erro', role: 'alert', hidden: true });
   return el('div', { class: 'cartao' },
     el('h3', {}, 'Falar com o personal'),
     el('p', { class: 'pequeno suave' }, `${u.celular ? 'Celular: ' + formatarWhats(u.celular) : 'Sem celular cadastrado: a mensagem vai por e-mail'}. ${u.novidades ? 'Aceita novidades e ofertas.' : 'Não autorizou novidades e ofertas: envie só ajuda e avisos da conta.'}`),
