@@ -134,7 +134,7 @@ RF-50, RN-57, RI-09. `lerAnalytics(env, dias)` assina um JWT RS256 com a conta d
 
 ### `lib/contato.js` e `public/js/mensagens.js`
 
-RF-52 a RF-54, RN-59 a RN-61. `momentoDoContato(p, { alunos, baixas }, agora)` diz qual mensagem combina com o personal, ou `null`; `aceitaNovidades(p)` confere a autorização; `lerContatos()` lê as mensagens já anotadas. Os textos ficam no navegador, em `textoMensagem()`, e a administração pode editá-los antes de enviar.
+RF-52 a RF-54, RN-59 a RN-61. `momentoDoContato(p, { alunos, baixas }, agora)` diz qual mensagem combina com o personal, ou `null`; `aceitaNovidades(p)` confere a autorização; `lerContatos()` lê as mensagens já anotadas. Os textos ficam no navegador, em `textoMensagem()`, e a administração pode editá-los antes de enviar. O tipo `livre` traz só a saudação.
 
 ## 7.10 `lib/webpush.js` e `lib/avisos.js`
 

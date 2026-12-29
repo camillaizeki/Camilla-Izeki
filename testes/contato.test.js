@@ -100,6 +100,9 @@ test('contato: a administração vê quem chamar, anota o envio e só manda novi
   assert.deepEqual((await anotar({ tipo: 'boas_vindas', desfazer: true })).corpo.usuario.contatos, {});
   assert.equal((await anotar({ tipo: 'outra' })).status, 400);
   assert.equal((await anotar({ tipo: 'novidade' })).status, 400);
+  // Mensagem livre: vale sem autorização de novidades e não tira a pessoa da lista de quem chamar.
+  assert.ok((await anotar({ tipo: 'livre' })).corpo.usuario.contatos.livre);
+  assert.equal((await chamar('adm', 'admin/resumo')).corpo.usuarios.chamar, 1);
   await chamar('a', 'conta/contato', 'PUT', { novidades: true });
   assert.ok((await anotar({ tipo: 'novidade' })).corpo.usuario.contatos.novidade);
 });
@@ -124,4 +127,5 @@ test('contato: cada momento tem mensagem com o primeiro nome e o endereço certo
   }
   assert.match(textoMensagem('teste_acabando', u, ''), /em 1 dia/);
   assert.match(textoMensagem('novidade', u, ''), /SAIR/);
+  assert.equal(textoMensagem('livre', u, '').trim(), 'Oi, Ana! Aqui é o Renova.AI 💚');
 });

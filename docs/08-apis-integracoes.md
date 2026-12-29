@@ -199,7 +199,7 @@ O app ignora o conteúdo e consulta `GET /v1/payments/1234567890`. Tipos aceitos
 | `POST /api/admin/codigo` | Adm (ou `chave` no corpo) | `{ email }` | `{ nome, email, codigo }` |
 | `GET /api/admin/resumo` | Adm | — | indicadores, exclusões, situação da cópia, `estornados30` |
 | `GET /api/admin/usuarios` | Adm | — | `{ usuarios }`, com `celular`, `novidades`, `ativos`, `momento` e `contatos` (RN-60) |
-| `PUT /api/admin/usuarios/:id` | Adm | `{ acao: 'dias' \| 'ate' \| 'cortesia' \| 'bloquear' \| 'contato' \| 'cancelarRenovacao' \| 'conferirRenovacao', ... }`; `contato` leva `tipo` e, para desfazer, `desfazer: true` | `{ usuario }` |
+| `PUT /api/admin/usuarios/:id` | Adm | `{ acao: 'dias' \| 'ate' \| 'cortesia' \| 'bloquear' \| 'contato' \| 'cancelarRenovacao' \| 'conferirRenovacao', ... }`; `contato` leva `tipo` (`boas_vindas`, `parado`, `teste_acabando`, `teste_acabou`, `novidade` ou `livre`) e, para desfazer, `desfazer: true` | `{ usuario }` |
 | `POST /api/admin/usuarios/:id/pagamento` | Adm | `{ plano, valor, observacao? }` | `{ usuario }` |
 | `GET /api/admin/pagamentos?todos=1` | Adm | — | `{ pagamentos }` (até 300) |
 | `POST /api/admin/pagamentos/:id/verificar` | Adm | — | `{ status }` |
