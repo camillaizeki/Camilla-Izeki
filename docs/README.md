@@ -102,3 +102,4 @@ Documentação integrada de negócio, requisitos, arquitetura e operação do **
 | 28/12/2026 | Página de vendas: vídeos de instalar refeitos começando no próprio site (Safari e Chrome), sem citar o Instagram; quem está no navegador do Instagram segue orientado pela faixa do topo e pelo aviso da seção (F27) |
 | 28/12/2026 | Página de vendas: título da seção de instalar passa a "Um app completo que não ocupa memória"; a resposta das perguntas frequentes segue "Quase nada" (F27) |
 | 29/12/2026 | Administração: opção "Mensagem livre" na ficha do personal, com a saudação pronta e o resto escrito na hora (F28, RN-60) |
+| 29/12/2026 | Mensagens da administração aos personais passam a se apresentar como "Aqui é a Japa, do Renova.AI" (F28) |

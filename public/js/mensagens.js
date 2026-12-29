@@ -1,4 +1,4 @@
-// Textos que a administração envia aos personais, assinados pelo Renova.AI. Podem ser editados antes do envio.
+// Textos que a administração envia aos personais, assinados pela Japa, do Renova.AI. Podem ser editados antes do envio.
 export const MOMENTOS = {
   boas_vindas: { nome: 'Boas-vindas', assunto: 'Que bom ter você no Renova.AI 💚' },
   parado: { nome: 'Oferecer ajuda', assunto: 'Quer uma ajuda para começar?' },
@@ -11,7 +11,7 @@ export const MOMENTOS = {
 const prazo = (dias) => (dias > 1 ? `em ${dias} dias` : dias === 1 ? 'em 1 dia' : 'hoje');
 
 export function textoMensagem(tipo, u, endereco) {
-  const oi = `Oi, ${u.nome.trim().split(/\s+/)[0]}! Aqui é o Renova.AI 💚`;
+  const oi = `Oi, ${u.nome.trim().split(/\s+/)[0]}! Aqui é a Japa, do Renova.AI 💚`;
   const painel = `${endereco}/painel`;
   return {
     boas_vindas:
