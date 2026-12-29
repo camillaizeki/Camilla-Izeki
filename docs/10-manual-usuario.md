@@ -261,7 +261,7 @@ Abra o link `.../p/<código>`, leia valores e condições, preencha **nome compl
 | Ver receita, assinantes, conversão, MRR, estornos e exclusões | **Resumo** |
 | Ver quem está esperando uma mensagem | **Resumo → Para chamar** ou **Usuários → Para chamar** |
 | Mandar boas-vindas, ajuda ou aviso do teste | **Usuários → ficha → Falar com o personal**: confira o texto e toque em **Enviar pelo WhatsApp** ou **Enviar por e-mail**. Se desistir, toque em **Não enviei** |
-| Escrever uma mensagem do seu jeito | **Usuários → ficha → Falar com o personal → Mensagem livre**: a saudação já vem pronta; escreva o resto e envie. Se a pessoa não autorizou novidades, mande só ajuda e avisos da conta |
+| Escrever uma mensagem do seu jeito | **Usuários → ficha → Falar com o personal → Mensagem livre**: a saudação ("Aqui é a Japa, do Renova.AI") já vem pronta; escreva o resto e envie. Se a pessoa não autorizou novidades, mande só ajuda e avisos da conta |
 | Divulgar novidade ou oferta | **Usuários → Aceitam novidades → ficha → Novidade ou oferta** |
 | Dar dias extras, definir data final, cortesia, suspender | **Usuários → ficha** |
 | Registrar pagamento recebido por fora | **Usuários → ficha → Pagamento recebido** |

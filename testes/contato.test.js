@@ -122,10 +122,10 @@ test('contato: cada momento tem mensagem com o primeiro nome e o endereço certo
   const u = { nome: 'Ana Souza', ativos: 1, diasRestantes: 1 };
   for (const tipo of Object.keys(MOMENTOS)) {
     const t = textoMensagem(tipo, u, 'https://app.exemplo');
-    assert.ok(t.startsWith('Oi, Ana! Aqui é o Renova.AI'), tipo);
+    assert.ok(t.startsWith('Oi, Ana! Aqui é a Japa, do Renova.AI'), tipo);
     assert.ok(!/undefined|cobran/i.test(t), tipo);
   }
   assert.match(textoMensagem('teste_acabando', u, ''), /em 1 dia/);
   assert.match(textoMensagem('novidade', u, ''), /SAIR/);
-  assert.equal(textoMensagem('livre', u, '').trim(), 'Oi, Ana! Aqui é o Renova.AI 💚');
+  assert.equal(textoMensagem('livre', u, '').trim(), 'Oi, Ana! Aqui é a Japa, do Renova.AI 💚');
 });
