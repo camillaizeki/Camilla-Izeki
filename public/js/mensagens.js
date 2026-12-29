@@ -15,7 +15,7 @@ export function textoMensagem(tipo, u, endereco) {
   const painel = `${endereco}/painel`;
   return {
     boas_vindas:
-      `${oi} Que bom ter você com a gente!\n\nPara começar, abra a aba Novos, copie o link de convite e mande para seus alunos. Eles se cadastram sozinhos e você só confirma.\n\n${painel}\n\nQualquer dúvida, é só responder esta mensagem.`,
+      `${oi} Que bom ter você com a gente!\n\nPara começar sem trabalho:\n\n1. Entre no seu painel: ${painel}\n2. Na aba Novos, copie o seu link de convite\n3. Mande esse link de convite para seus alunos\n\nEles se cadastram sozinhos e você só confirma.\n\nQualquer dúvida, é só responder esta mensagem.`,
     parado:
       `${oi} Passando para saber se deu tudo certo no começo.\n\n${u.ativos ? `Você já tem ${u.ativos} ${u.ativos === 1 ? 'aluno cadastrado' : 'alunos cadastrados'}. Quer ajuda com o próximo passo?` : 'Quer ajuda para cadastrar seus primeiros alunos? Leva poucos minutos.'}\n\nÉ só responder esta mensagem.`,
     teste_acabando:

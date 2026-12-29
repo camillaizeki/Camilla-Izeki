@@ -127,5 +127,6 @@ test('contato: cada momento tem mensagem com o primeiro nome e o endereço certo
   }
   assert.match(textoMensagem('teste_acabando', u, ''), /em 1 dia/);
   assert.match(textoMensagem('novidade', u, ''), /SAIR/);
+  assert.match(textoMensagem('boas_vindas', u, 'https://app.exemplo'), /1\. Entre no seu painel: https:\/\/app\.exemplo\/painel\n2\. .*link de convite/);
   assert.equal(textoMensagem('livre', u, '').trim(), 'Oi, Ana! Aqui é a Japa, do Renova.AI 💚');
 });
